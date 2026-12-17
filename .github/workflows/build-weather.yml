@@ -7,6 +7,7 @@ on:
     paths:
       - 'Zej-Weather-source.zip'
       - 'app/build.gradle'
+      - 'app/src/**'
       - '.github/workflows/build-weather.yml'
 
 permissions:
@@ -31,11 +32,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract project and fix
+      - name: Extract project and apply new source
         run: |
           unzip -o Zej-Weather-source.zip -d appsrc
           cp app/build.gradle appsrc/app/build.gradle
-          sed -i 's/singleLine = true/setSingleLine(true)/' appsrc/app/src/main/java/ir/zej/weather/MainActivity.kt
+          mkdir -p appsrc/app/src/main/java/ir/zej/weather
+          cp app/src/main/java/ir/zej/weather/MainActivity.kt appsrc/app/src/main/java/ir/zej/weather/MainActivity.kt
 
       - name: Build APK
         run: |
