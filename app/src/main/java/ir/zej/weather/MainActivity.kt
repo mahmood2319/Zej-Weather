@@ -1,19 +1,29 @@
+
 package ir.zej.weather
 
 import android.app.Activity
+import android.content.Context
 import android.os.Bundle
+import android.os.SystemClock
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.View
 import android.widget.*
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.Executors
+import kotlin.math.cos
+import kotlin.math.sin
 
 class MainActivity : Activity() {
+
     private val io = Executors.newSingleThreadExecutor()
     private lateinit var root: LinearLayout
     private lateinit var cityInput: EditText
@@ -25,21 +35,33 @@ class MainActivity : Activity() {
     private val orange = Color.rgb(205, 111, 55)
     private val cream = Color.rgb(250, 245, 235)
 
+    private val persianFont: Typeface by lazy {
+        try {
+            Typeface.createFromAsset(assets, "fonts/vazirmatn.ttf")
+        } catch (_: Exception) {
+            Typeface.create("sans-serif", Typeface.NORMAL)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         window.statusBarColor = Color.rgb(43, 34, 29)
         window.navigationBarColor = Color.rgb(43, 34, 29)
+
         buildUi()
         loadWeatherAt("تهران", "ایران", 35.6892, 51.3890)
     }
 
     private fun buildUi() {
         val scroll = ScrollView(this)
+
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 24, 20, 28)
             setBackgroundColor(cream)
         }
+
         scroll.addView(root)
         setContentView(scroll)
 
@@ -52,16 +74,20 @@ class MainActivity : Activity() {
             setSingleLine(true)
             setTextColor(ink)
             setHintTextColor(muted)
+            typeface = persianFont
             setPadding(16, 10, 16, 10)
             background = rounded(Color.WHITE, 18)
         }
+
         root.addView(cityInput, lp(-1, -2, 18))
 
         root.addView(Button(this).apply {
             text = "جست‌وجوی شهر"
             isAllCaps = false
+            typeface = Typeface.create(persianFont, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = rounded(orange, 18)
+
             setOnClickListener {
                 val q = cityInput.text.toString().trim()
                 if (q.isNotEmpty()) searchCity(q)
@@ -74,23 +100,30 @@ class MainActivity : Activity() {
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
+
         root.addView(content, lp(-1, -2, 8))
     }
 
     private fun searchCity(query: String) {
         status.text = "در حال جست‌وجوی شهر در جهان…"
+
         io.execute {
             try {
                 val encoded = URLEncoder.encode(query, "UTF-8")
+
                 val json = getJson(
-                    "https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=1&language=fa&format=json"
+                    "https://geocoding-api.open-meteo.com/v1/search?name=" +
+                    encoded + "&count=1&language=fa&format=json"
                 )
+
                 val places = json.optJSONArray("results")
+
                 if (places == null || places.length() == 0) {
                     throw Exception("شهر پیدا نشد؛ نام انگلیسی را هم امتحان کن.")
                 }
 
                 val p = places.getJSONObject(0)
+
                 val latitude = p.getDouble("latitude")
                 val longitude = p.getDouble("longitude")
                 val name = p.optString("name", query)
@@ -99,6 +132,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     loadWeatherAt(name, country, latitude, longitude)
                 }
+
             } catch (e: Exception) {
                 runOnUiThread {
                     status.text = e.message ?: "خطا در جست‌وجوی شهر"
@@ -114,6 +148,7 @@ class MainActivity : Activity() {
         longitude: Double
     ) {
         status.text = "در حال دریافت پیش‌بینی واقعی…"
+
         io.execute {
             try {
                 val url =
@@ -124,12 +159,14 @@ class MainActivity : Activity() {
                     "&forecast_days=7&timezone=auto"
 
                 val data = getJson(url)
+
                 val c = data.getJSONObject("current")
                 val h = data.getJSONObject("hourly")
                 val d = data.getJSONObject("daily")
-                val times = h.getJSONArray("time")
 
+                val times = h.getJSONArray("time")
                 var start = 0
+
                 for (i in 0 until times.length()) {
                     if (times.getString(i) >= c.optString("time")) {
                         start = i
@@ -141,6 +178,7 @@ class MainActivity : Activity() {
                     showWeather(name, country, c, h, d, start)
                     status.text = "اطلاعات به‌روز از Open-Meteo"
                 }
+
             } catch (e: Exception) {
                 runOnUiThread {
                     status.text = "دریافت اطلاعات ناموفق بود: " + e.message
@@ -165,7 +203,8 @@ class MainActivity : Activity() {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(18, 22, 18, 24)
+            setPadding(18, 18, 18, 22)
+
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(
@@ -178,22 +217,31 @@ class MainActivity : Activity() {
             }
         }
 
-        hero.addView(label("$name  $country", 21, Color.WHITE, true, Gravity.CENTER))
+        hero.addView(label(name + "  " + country, 21, Color.WHITE, true, Gravity.CENTER))
+
         hero.addView(
             label(c.optString("time").replace('T', ' '), 12, Color.WHITE, false, Gravity.CENTER)
         )
-        hero.addView(label(icon(code, day), 58, Color.WHITE, false, Gravity.CENTER))
+
+        hero.addView(
+            WeatherAnimationView(this, code, day),
+            LinearLayout.LayoutParams(-1, dp(118))
+        )
+
         hero.addView(
             label(c.optDouble("temperature_2m").toInt().toString() + "°",
                 58, Color.WHITE, true, Gravity.CENTER)
         )
+
         hero.addView(label(description(code), 19, Color.WHITE, true, Gravity.CENTER))
+
         hero.addView(
             label(
                 "احساس‌شده " + c.optDouble("apparent_temperature").toInt() + "°",
                 14, Color.WHITE, false, Gravity.CENTER
             )
         )
+
         content.addView(hero, lp(-1, -2, 8))
 
         val metrics = LinearLayout(this).apply {
@@ -204,14 +252,17 @@ class MainActivity : Activity() {
             metric("رطوبت", c.optInt("relative_humidity_2m").toString() + "٪", "💧"),
             LinearLayout.LayoutParams(0, -2, 1f)
         )
+
         metrics.addView(
             metric("سرعت باد", c.optDouble("wind_speed_10m").toInt().toString() + " km/h", "🌬️"),
             LinearLayout.LayoutParams(0, -2, 1f)
         )
+
         metrics.addView(
             metric("بارش فعلی", c.optDouble("precipitation").toString() + " mm", "🌧️"),
             LinearLayout.LayoutParams(0, -2, 1f)
         )
+
         content.addView(metrics, lp(-1, -2, 12))
 
         content.addView(
@@ -229,6 +280,7 @@ class MainActivity : Activity() {
         val codes = h.getJSONArray("weather_code")
 
         for (i in start until minOf(start + 12, ht.length())) {
+
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -238,15 +290,21 @@ class MainActivity : Activity() {
                 addView(
                     label(ht.getString(i).substringAfter('T'), 12, muted, false, Gravity.CENTER)
                 )
-                addView(label(icon(codes.getInt(i), true), 25, ink, false, Gravity.CENTER))
+
+                addView(
+                    label(icon(codes.getInt(i), true), 25, ink, false, Gravity.CENTER)
+                )
+
                 addView(
                     label(temps.getDouble(i).toInt().toString() + "°",
                         17, ink, true, Gravity.CENTER)
                 )
+
                 addView(
                     label(rains.getInt(i).toString() + "٪", 11, muted, false, Gravity.CENTER)
                 )
             }
+
             row.addView(
                 item,
                 LinearLayout.LayoutParams(dp(76), -2).apply {
@@ -272,6 +330,7 @@ class MainActivity : Activity() {
         val chance = d.getJSONArray("precipitation_probability_max")
 
         for (i in 0 until minOf(7, dates.length())) {
+
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -282,10 +341,12 @@ class MainActivity : Activity() {
                     label(dates.getString(i), 12, muted, false, Gravity.CENTER),
                     LinearLayout.LayoutParams(0, -2, 1.3f)
                 )
+
                 addView(
                     label(icon(dc.getInt(i), true), 24, ink, false, Gravity.CENTER),
                     LinearLayout.LayoutParams(0, -2, 0.7f)
                 )
+
                 addView(
                     label(
                         low.getDouble(i).toInt().toString() + "° / " +
@@ -294,11 +355,13 @@ class MainActivity : Activity() {
                     ),
                     LinearLayout.LayoutParams(0, -2, 1.2f)
                 )
+
                 addView(
                     label("☔ " + chance.getInt(i) + "٪", 12, muted, false, Gravity.CENTER),
                     LinearLayout.LayoutParams(0, -2, 1f)
                 )
             }
+
             content.addView(line, lp(-1, -2, 5))
         }
 
@@ -314,6 +377,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(4, 12, 4, 12)
             background = rounded(Color.WHITE, 17)
+
             addView(label(emoji, 22, ink, false, Gravity.CENTER))
             addView(label(value, 15, ink, true, Gravity.CENTER))
             addView(label(title, 10, muted, false, Gravity.CENTER))
@@ -330,7 +394,12 @@ class MainActivity : Activity() {
         textSize = size.toFloat()
         setTextColor(color)
         gravity = gravityValue
-        if (bold) setTypeface(null, Typeface.BOLD)
+        typeface = if (bold) {
+            Typeface.create(persianFont, Typeface.BOLD)
+        } else {
+            persianFont
+        }
+        textDirection = View.TEXT_DIRECTION_FIRST_STRONG
         setPadding(3, 5, 3, 5)
     }
 
@@ -354,6 +423,7 @@ class MainActivity : Activity() {
         conn.connectTimeout = 12000
         conn.readTimeout = 12000
         conn.setRequestProperty("User-Agent", "ZejWeather/1.0")
+
         return try {
             JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
         } finally {
@@ -391,5 +461,220 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         io.shutdown()
         super.onDestroy()
+    }
+}
+
+private class WeatherAnimationView(
+    context: Context,
+    private val weatherCode: Int,
+    private val isDay: Boolean
+) : View(context) {
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private val xs = FloatArray(24) {
+        i -> ((i * 37 + 13) % 100) / 100f
+    }
+
+    private val ys = FloatArray(24) {
+        i -> ((i * 53 + 7) % 100) / 100f
+    }
+
+    private val rain =
+        weatherCode in 51..67 || weatherCode in 80..82
+
+    private val snow =
+        weatherCode in 71..77 || weatherCode in 85..86
+
+    private val storm = weatherCode >= 95
+
+    private val cloudy =
+        weatherCode in 1..3 ||
+        weatherCode in 45..48 ||
+        rain || snow || storm
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+
+        val w = width.toFloat()
+        val h = height.toFloat()
+
+        if (w <= 0f || h <= 0f) return
+
+        val t = SystemClock.uptimeMillis()
+        val unit = minOf(w, h)
+
+        if (isDay && !cloudy) {
+            drawSun(canvas, w * 0.5f, h * 0.52f, unit * 0.22f, t)
+        }
+
+        if (cloudy) {
+            val drift =
+                ((t % 12000L).toFloat() / 12000f) * w * 0.18f
+
+            drawCloud(canvas, w * 0.48f + drift, h * 0.43f, unit * 0.22f)
+
+            if (weatherCode == 2 || weatherCode == 3 || rain || snow || storm) {
+                drawCloud(canvas, w * 0.25f - drift * 0.35f, h * 0.58f, unit * 0.15f)
+            }
+        }
+
+        if (rain) drawRain(canvas, w, h, t)
+        if (snow) drawSnow(canvas, w, h, t)
+        if (storm) drawLightning(canvas, w, h, t)
+
+        if (!isDay && !cloudy) {
+            drawMoon(canvas, w * 0.5f, h * 0.5f, unit * 0.19f)
+        }
+
+        postInvalidateDelayed(55L)
+    }
+
+    private fun drawSun(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        r: Float,
+        time: Long
+    ) {
+        val rotation = (time % 9000L).toFloat() / 9000f * 6.28318f
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 4f
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.color = Color.argb(210, 255, 246, 190)
+
+        for (i in 0 until 12) {
+            val a = rotation + i * 0.5236f
+
+            val x1 = cx + cos(a) * r * 1.25f
+            val y1 = cy + sin(a) * r * 1.25f
+            val x2 = cx + cos(a) * r * 1.62f
+            val y2 = cy + sin(a) * r * 1.62f
+
+            canvas.drawLine(x1, y1, x2, y2, paint)
+        }
+
+        paint.style = Paint.Style.FILL
+        paint.color = Color.rgb(255, 225, 133)
+        canvas.drawCircle(cx, cy, r, paint)
+
+        paint.color = Color.argb(70, 255, 255, 255)
+        canvas.drawCircle(cx - r * 0.25f, cy - r * 0.25f, r * 0.55f, paint)
+    }
+
+    private fun drawMoon(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        r: Float
+    ) {
+        paint.style = Paint.Style.FILL
+        paint.color = Color.rgb(255, 239, 190)
+        canvas.drawCircle(cx, cy, r, paint)
+
+        paint.color = Color.rgb(220, 137, 83)
+        canvas.drawCircle(cx + r * 0.42f, cy - r * 0.25f, r * 0.86f, paint)
+    }
+
+    private fun drawCloud(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        r: Float
+    ) {
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(225, 255, 250, 239)
+
+        canvas.drawCircle(cx - r * 0.55f, cy, r * 0.55f, paint)
+        canvas.drawCircle(cx, cy - r * 0.28f, r * 0.72f, paint)
+        canvas.drawCircle(cx + r * 0.58f, cy, r * 0.52f, paint)
+
+        canvas.drawRoundRect(
+            cx - r,
+            cy - r * 0.05f,
+            cx + r,
+            cy + r * 0.48f,
+            r * 0.28f,
+            r * 0.28f,
+            paint
+        )
+    }
+
+    private fun drawRain(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        time: Long
+    ) {
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2.8f
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.color = Color.argb(220, 226, 246, 255)
+
+        for (i in xs.indices) {
+            val x = w * (0.12f + xs[i] * 0.76f)
+
+            val phase =
+                (ys[i] + (time % 1050L).toFloat() / 1050f) % 1f
+
+            val y = h * (0.48f + phase * 0.48f)
+
+            canvas.drawLine(x, y, x - 5f, y + 11f, paint)
+        }
+    }
+
+    private fun drawSnow(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        time: Long
+    ) {
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(235, 255, 255, 255)
+
+        for (i in xs.indices) {
+            val phase =
+                (ys[i] + (time % 5200L).toFloat() / 5200f) % 1f
+
+            val sway =
+                sin((time / 700f + i).toDouble()).toFloat() * 8f
+
+            canvas.drawCircle(
+                w * (0.12f + xs[i] * 0.76f) + sway,
+                h * (0.48f + phase * 0.48f),
+                2.5f + (i % 3),
+                paint
+            )
+        }
+    }
+
+    private fun drawLightning(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        time: Long
+    ) {
+        val phase = time % 4300L
+
+        if (phase < 180L) {
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(55, 255, 255, 255)
+            canvas.drawRect(0f, 0f, w, h, paint)
+
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 5f
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.color = Color.rgb(255, 246, 190)
+
+            val path = Path().apply {
+                moveTo(w * 0.57f, h * 0.43f)
+                lineTo(w * 0.48f, h * 0.67f)
+                lineTo(w * 0.55f, h * 0.67f)
+                lineTo(w * 0.45f, h * 0.91f)
+            }
+
+            canvas.drawPath(path, paint)
+        }
     }
 }
