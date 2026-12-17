@@ -190,8 +190,8 @@ class MainActivity : Activity() {
             try {
                 val url =
                     "https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude" +
-                    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m" +
-                    "&hourly=temperature_2m,precipitation_probability,weather_code" +
+                    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure" +
+                    "&hourly=temperature_2m,precipitation_probability,weather_code,uv_index" +
                     "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
                     "&forecast_days=7&timezone=auto"
 
@@ -294,8 +294,10 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, -2, 1f)
         )
 
+        val windDirection = windDirectionText(c.optInt("wind_direction_10m", 0))
         metrics.addView(
-            metric("سرعت باد", c.optDouble("wind_speed_10m").toInt().toString() + " km/h", "🌬️"),
+            metric("سرعت و جهت باد", c.optDouble("wind_speed_10m").toInt().toString() +
+                " km/h، " + windDirection, "🌬️"),
             LinearLayout.LayoutParams(0, -2, 1f)
         )
 
@@ -305,6 +307,26 @@ class MainActivity : Activity() {
         )
 
         content.addView(metrics, lp(-1, -2, 12))
+
+        val extraMetrics = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val uvValues = h.optJSONArray("uv_index")
+        val uvNow = if (uvValues != null && start in 0 until uvValues.length())
+            uvValues.optDouble(start, 0.0) else 0.0
+        extraMetrics.addView(
+            metric("شاخص UV", String.format(java.util.Locale.US, "%.1f", uvNow), "☀️"),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        extraMetrics.addView(
+            metric("فشار سطح", c.optDouble("surface_pressure").toInt().toString() + " hPa", "🧭"),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        extraMetrics.addView(
+            metric("تندباد", c.optDouble("wind_gusts_10m").toInt().toString() + " km/h", "💨"),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        content.addView(extraMetrics, lp(-1, -2, 7))
 
         content.addView(
             label("پیش‌بینی روزانه؛ برای دیدن ساعت‌ها یک روز را انتخاب کن", 17, ink, true, Gravity.RIGHT),
@@ -456,6 +478,13 @@ class MainActivity : Activity() {
         return value.map { ch ->
             if (ch in '0'..'9') digits[ch - '0'] else ch
         }.joinToString("")
+    }
+
+    private fun windDirectionText(degrees: Int): String {
+        val directions = arrayOf("شمال", "شمال‌شرق", "شرق", "جنوب‌شرق",
+            "جنوب", "جنوب‌غرب", "غرب", "شمال‌غرب")
+        val index = (((degrees % 360 + 360) % 360 + 22.5) / 45.0).toInt() % 8
+        return directions[index]
     }
 
     private fun metric(title: String, value: String, emoji: String) =
