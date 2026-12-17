@@ -46,6 +46,34 @@ jobs:
           cp app/build.gradle appsrc/app/build.gradle
           mkdir -p appsrc/app/src/main/java/ir/zej/weather
           cp app/src/main/java/ir/zej/weather/MainActivity.kt appsrc/app/src/main/java/ir/zej/weather/MainActivity.kt
+          cp app/src/main/java/ir/zej/weather/WeatherWidgetProvider.kt appsrc/app/src/main/java/ir/zej/weather/WeatherWidgetProvider.kt
+          mkdir -p appsrc/app/src/main/res/layout appsrc/app/src/main/res/drawable appsrc/app/src/main/res/xml
+          cp app/src/main/res/layout/widget_weather.xml appsrc/app/src/main/res/layout/widget_weather.xml
+          cp app/src/main/res/drawable/widget_background.xml appsrc/app/src/main/res/drawable/widget_background.xml
+          cp app/src/main/res/xml/widget_weather_info.xml appsrc/app/src/main/res/xml/widget_weather_info.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          manifests = list(Path("appsrc/app/src/main").rglob("AndroidManifest.xml"))
+          if not manifests:
+              raise SystemExit("AndroidManifest.xml not found")
+          path = manifests[0]
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          tree = ET.parse(path)
+          app = tree.getroot().find("application")
+          if app is None:
+              raise SystemExit("Manifest application element not found")
+          a = "{http://schemas.android.com/apk/res/android}"
+          for old in list(app.findall("receiver")):
+              if old.get(a + "name") == ".WeatherWidgetProvider":
+                  app.remove(old)
+          receiver = ET.SubElement(app, "receiver", {a+"name":".WeatherWidgetProvider", a+"exported":"true", a+"label":"ویجت هواشناسی زیج"})
+          filt = ET.SubElement(receiver, "intent-filter")
+          ET.SubElement(filt, "action", {a+"name":"android.appwidget.action.APPWIDGET_UPDATE"})
+          ET.SubElement(receiver, "meta-data", {a+"name":"android.appwidget.provider", a+"resource":"@xml/widget_weather_info"})
+          tree.write(path, encoding="utf-8", xml_declaration=True)
+          print("Weather widget registered:", path)
+          PY
           mkdir -p appsrc/app/src/main/assets/fonts
           curl -L --fail --retry 3 https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Regular.ttf -o appsrc/app/src/main/assets/fonts/vazirmatn.ttf
 
