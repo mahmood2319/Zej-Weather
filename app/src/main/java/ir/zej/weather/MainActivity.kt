@@ -217,6 +217,18 @@ class MainActivity : Activity() {
                 }
 
                 runOnUiThread {
+                    val current = c
+                    val prefs = getSharedPreferences("zej_weather", MODE_PRIVATE)
+                    prefs.edit()
+                        .putString("widget_city", name)
+                        .putString("widget_temp", current.optDouble("temperature_2m").toInt().toString() + "°")
+                        .putString("widget_desc", description(current.optInt("weather_code")))
+                        .putString("widget_icon", icon(current.optInt("weather_code"), current.optInt("is_day", 1) == 1))
+                        .putString("widget_updated", current.optString("time").substringAfter('T', ""))
+                        .apply()
+                    sendBroadcast(android.content.Intent(this, WeatherWidgetProvider::class.java).apply {
+                        action = android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    })
                     showWeather(name, country, c, h, d, start, air?.optJSONObject("current"))
                     status.text = "اطلاعات به‌روز از Open-Meteo"
                 }
