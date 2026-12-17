@@ -307,60 +307,7 @@ class MainActivity : Activity() {
         content.addView(metrics, lp(-1, -2, 12))
 
         content.addView(
-            label("پیش‌بینی ساعتی", 18, ink, true, Gravity.RIGHT),
-            lp(-1, -2, 20, 8)
-        )
-
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-
-        val ht = h.getJSONArray("time")
-        val temps = h.getJSONArray("temperature_2m")
-        val rains = h.getJSONArray("precipitation_probability")
-        val codes = h.getJSONArray("weather_code")
-
-        for (i in start until minOf(start + 12, ht.length())) {
-
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(10, 10, 10, 10)
-                background = rounded(Color.WHITE, 16)
-
-                addView(
-                    label(ht.getString(i).substringAfter('T'), 12, muted, false, Gravity.CENTER)
-                )
-
-                addView(
-                    label(icon(codes.getInt(i), true), 25, ink, false, Gravity.CENTER)
-                )
-
-                addView(
-                    label(temps.getDouble(i).toInt().toString() + "°",
-                        17, ink, true, Gravity.CENTER)
-                )
-
-                addView(
-                    label(rains.getInt(i).toString() + "٪", 11, muted, false, Gravity.CENTER)
-                )
-            }
-
-            row.addView(
-                item,
-                LinearLayout.LayoutParams(dp(76), -2).apply {
-                    rightMargin = dp(8)
-                }
-            )
-        }
-
-        content.addView(HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(row)
-        })
-
-        content.addView(
-            label("پیش‌بینی ۷ روز آینده", 18, ink, true, Gravity.RIGHT),
+            label("پیش‌بینی روزانه؛ برای دیدن ساعت‌ها یک روز را انتخاب کن", 17, ink, true, Gravity.RIGHT),
             lp(-1, -2, 20, 8)
         )
 
@@ -369,47 +316,101 @@ class MainActivity : Activity() {
         val low = d.getJSONArray("temperature_2m_min")
         val high = d.getJSONArray("temperature_2m_max")
         val chance = d.getJSONArray("precipitation_probability_max")
+        val hourlyContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val dayRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val dayButtons = ArrayList<TextView>()
+
+        fun selectDay(index: Int) {
+            for (j in dayButtons.indices) {
+                dayButtons[j].background = rounded(if (j == index) orange else Color.WHITE, 15)
+                dayButtons[j].setTextColor(if (j == index) Color.WHITE else ink)
+            }
+            renderHourlyForecast(dates.getString(index), c.optString("time"), h, hourlyContainer)
+        }
 
         for (i in 0 until minOf(7, dates.length())) {
-
-            val line = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+            val dayButton = TextView(this).apply {
+                text = jalaliDate(dates.getString(i)) + "\n" +
+                    icon(dc.getInt(i), true) + "  " +
+                    low.getDouble(i).toInt() + "° / " +
+                    high.getDouble(i).toInt() + "°\n" +
+                    "بارش " + chance.getInt(i) + "٪"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                typeface = persianFont
                 setPadding(12, 10, 12, 10)
                 background = rounded(Color.WHITE, 15)
-
-                addView(
-                    label(jalaliDate(dates.getString(i)), 12, muted, false, Gravity.CENTER),
-                    LinearLayout.LayoutParams(0, -2, 1.3f)
-                )
-
-                addView(
-                    label(icon(dc.getInt(i), true), 24, ink, false, Gravity.CENTER),
-                    LinearLayout.LayoutParams(0, -2, 0.7f)
-                )
-
-                addView(
-                    label(
-                        low.getDouble(i).toInt().toString() + "° / " +
-                        high.getDouble(i).toInt() + "°",
-                        14, ink, true, Gravity.CENTER
-                    ),
-                    LinearLayout.LayoutParams(0, -2, 1.2f)
-                )
-
-                addView(
-                    label("☔ " + chance.getInt(i) + "٪", 12, muted, false, Gravity.CENTER),
-                    LinearLayout.LayoutParams(0, -2, 1f)
-                )
+                setTextColor(ink)
+                setOnClickListener { selectDay(i) }
             }
-
-            content.addView(line, lp(-1, -2, 5))
+            dayButtons.add(dayButton)
+            dayRow.addView(dayButton, LinearLayout.LayoutParams(dp(116), -2).apply {
+                rightMargin = dp(8)
+            })
         }
+
+        content.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(dayRow)
+        })
+        content.addView(label("پیش‌بینی ساعتی", 18, ink, true, Gravity.RIGHT), lp(-1, -2, 18, 6))
+        content.addView(hourlyContainer, lp(-1, -2, 0, 8))
+        if (dayButtons.isNotEmpty()) selectDay(0)
 
         content.addView(
             label("داده‌های جهانی هواشناسی • Open-Meteo", 11, muted, false, Gravity.CENTER),
             lp(-1, -2, 16)
         )
+    }
+
+
+    private fun renderHourlyForecast(
+        selectedDate: String,
+        currentTime: String,
+        hourly: JSONObject,
+        target: LinearLayout
+    ) {
+        target.removeAllViews()
+        val times = hourly.getJSONArray("time")
+        val temps = hourly.getJSONArray("temperature_2m")
+        val rains = hourly.getJSONArray("precipitation_probability")
+        val codes = hourly.getJSONArray("weather_code")
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val today = currentTime.substringBefore('T')
+        var shown = 0
+
+        for (i in 0 until times.length()) {
+            val time = times.getString(i)
+            if (!time.startsWith(selectedDate)) continue
+            if (selectedDate == today && time < currentTime) continue
+            val hour = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(9, 10, 9, 10)
+                background = rounded(Color.WHITE, 15)
+                addView(label(time.substringAfter('T'), 12, muted, false, Gravity.CENTER))
+                addView(label(icon(codes.getInt(i), true), 24, ink, false, Gravity.CENTER))
+                addView(label(temps.getDouble(i).toInt().toString() + "°", 17, ink, true, Gravity.CENTER))
+                addView(label("بارش " + rains.getInt(i) + "٪", 10, muted, false, Gravity.CENTER))
+            }
+            row.addView(hour, LinearLayout.LayoutParams(dp(82), -2).apply { rightMargin = dp(7) })
+            shown++
+        }
+
+        if (shown == 0) {
+            target.addView(label("اطلاعات ساعتی برای این روز موجود نیست.", 13, muted, false, Gravity.CENTER))
+        } else {
+            target.addView(HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(row)
+            })
+            target.addView(label(
+                if (selectedDate == today) "ساعت‌های باقی‌مانده امروز" else "نمایش کامل ۲۴ ساعت این روز",
+                11, muted, false, Gravity.CENTER
+            ), lp(-1, -2, 5))
+        }
     }
 
     private fun jalaliDate(isoDate: String): String {
