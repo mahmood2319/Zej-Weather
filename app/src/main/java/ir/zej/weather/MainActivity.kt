@@ -35,10 +35,11 @@ class MainActivity : Activity() {
     private var selectedLatitude = 35.6892
     private var selectedLongitude = 51.3890
 
-    private val ink = Color.rgb(53, 39, 31)
-    private val muted = Color.rgb(132, 105, 83)
-    private val orange = Color.rgb(205, 111, 55)
-    private val cream = Color.rgb(250, 245, 235)
+    private val ink = Color.rgb(27, 49, 72)
+    private val muted = Color.rgb(104, 126, 145)
+    private val orange = Color.rgb(226, 157, 65)
+    private val cream = Color.rgb(241, 247, 251)
+    private val sky = Color.rgb(37, 112, 163)
 
     private val persianFont: Typeface by lazy {
         try {
@@ -51,8 +52,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = Color.rgb(43, 34, 29)
-        window.navigationBarColor = Color.rgb(43, 34, 29)
+        window.statusBarColor = Color.rgb(24, 67, 103)
+        window.navigationBarColor = Color.rgb(24, 67, 103)
 
         buildUi()
         val prefs = getSharedPreferences("zej_weather", MODE_PRIVATE)
@@ -68,15 +69,18 @@ class MainActivity : Activity() {
 
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 24, 20, 28)
+            setPadding(18, 18, 18, 28)
             setBackgroundColor(cream)
         }
 
         scroll.addView(root)
         setContentView(scroll)
 
-        root.addView(label("زیج", 31, ink, true, Gravity.CENTER))
-        root.addView(label("هواشناسی جهان؛ همیشه همراه تو", 14, muted, false, Gravity.CENTER))
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(16, 10, 16, 14) }
+        brand.addView(label("☀️  ☁️", 30, sky, true, Gravity.CENTER))
+        brand.addView(label("زیج", 30, ink, true, Gravity.CENTER))
+        brand.addView(label("هواشناسی جهان؛ همیشه همراه تو", 13, muted, false, Gravity.CENTER))
+        root.addView(brand, lp(-1, -2, 0, 12))
 
         cityInput = EditText(this).apply {
             hint = "نام شهر؛ مثلاً Berlin یا تهران"
@@ -86,7 +90,7 @@ class MainActivity : Activity() {
             setHintTextColor(muted)
             typeface = persianFont
             setPadding(16, 10, 16, 10)
-            background = rounded(Color.WHITE, 18)
+            background = rounded(Color.rgb(255, 255, 255), 20)
         }
 
         root.addView(cityInput, lp(-1, -2, 18))
@@ -240,17 +244,17 @@ class MainActivity : Activity() {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(18, 18, 18, 22)
+            setPadding(18, 20, 18, 24)
 
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(
-                    Color.rgb(244, 194, 139),
-                    Color.rgb(222, 130, 75),
-                    Color.rgb(171, 91, 57)
+                    Color.rgb(42, 133, 184),
+                    Color.rgb(39, 103, 155),
+                    Color.rgb(29, 73, 119)
                 )
             ).apply {
-                cornerRadius = dp(26).toFloat()
+                cornerRadius = dp(28).toFloat()
             }
         }
 
@@ -491,8 +495,8 @@ class MainActivity : Activity() {
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(4, 12, 4, 12)
-            background = rounded(Color.WHITE, 17)
+            setPadding(5, 14, 5, 14)
+            background = rounded(Color.rgb(255, 255, 255), 18)
 
             addView(label(emoji, 22, ink, false, Gravity.CENTER))
             addView(label(value, 15, ink, true, Gravity.CENTER))
