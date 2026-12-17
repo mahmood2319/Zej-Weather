@@ -72,11 +72,8 @@ jobs:
         run: |
           ICON_URL="https://raw.githubusercontent.com/mahmood2319/Zej-Weather/main/OOWJP1olSC0OYbNGFtTpxl-pM61yKmmpcE_ErrIfHHNO9Dpd-mesGQrUCEYEztENBjqfL3pZ1Fkn7bWLpC7ZRu1T26K6qbeLcRNwTw5bISm91E40-L20KjnaJaaCeIqsmMDJuYtN9f1g7QY9eU4YKtcgFljoDroMOY6ayaYKpfjchIwE_pJx7lR7M4QXR6BT.jpeg"
           curl -L --fail --retry 3 "$ICON_URL" -o /tmp/zej-weather-icon.jpg
-          for spec in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
-            set -- $spec
-            mkdir -p "appsrc/app/src/main/res/mipmap-$1"
-            convert /tmp/zej-weather-icon.jpg -auto-orient -gravity center -thumbnail "${2}x${2}^" -extent "${2}x${2}" "appsrc/app/src/main/res/mipmap-$1/ic_launcher.png"
-          done
+          mkdir -p appsrc/app/src/main/res/drawable-nodpi
+          cp /tmp/zej-weather-icon.jpg appsrc/app/src/main/res/drawable-nodpi/zej_launcher.jpg
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
@@ -90,8 +87,8 @@ jobs:
           if app is None:
               raise SystemExit("Manifest application element not found")
           key = "{http://schemas.android.com/apk/res/android}icon"
-          app.set(key, "@mipmap/ic_launcher")
-          app.set("{http://schemas.android.com/apk/res/android}roundIcon", "@mipmap/ic_launcher")
+          app.set(key, "@drawable/zej_launcher")
+          app.set("{http://schemas.android.com/apk/res/android}roundIcon", "@drawable/zej_launcher")
           tree.write(path, encoding="utf-8", xml_declaration=True)
           print("Launcher icon configured:", path)
           PY
