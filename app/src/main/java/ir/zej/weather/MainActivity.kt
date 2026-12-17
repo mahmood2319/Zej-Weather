@@ -106,37 +106,46 @@ class MainActivity : Activity() {
 
     private fun searchCity(query: String) {
         status.text = "در حال جست‌وجوی شهر در جهان…"
-
         io.execute {
             try {
                 val encoded = URLEncoder.encode(query, "UTF-8")
-
                 val json = getJson(
                     "https://geocoding-api.open-meteo.com/v1/search?name=" +
-                    encoded + "&count=1&language=fa&format=json"
+                    encoded + "&count=10&language=fa&format=json"
                 )
-
                 val places = json.optJSONArray("results")
-
                 if (places == null || places.length() == 0) {
                     throw Exception("شهر پیدا نشد؛ نام انگلیسی را هم امتحان کن.")
                 }
-
-                val p = places.getJSONObject(0)
-
-                val latitude = p.getDouble("latitude")
-                val longitude = p.getDouble("longitude")
-                val name = p.optString("name", query)
-                val country = p.optString("country", "")
-
+                val candidates = (0 until places.length()).map { places.getJSONObject(it) }
                 runOnUiThread {
-                    loadWeatherAt(name, country, latitude, longitude)
+                    if (candidates.size == 1) {
+                        val p = candidates[0]
+                        loadWeatherAt(
+                            p.optString("name", query), p.optString("country", ""),
+                            p.getDouble("latitude"), p.getDouble("longitude")
+                        )
+                    } else {
+                        val labels = candidates.map { p ->
+                            listOf(p.optString("name", query), p.optString("admin1", ""),
+                                p.optString("country", ""))
+                                .filter { it.isNotBlank() }.distinct().joinToString("، ")
+                        }.toTypedArray()
+                        AlertDialog.Builder(this)
+                            .setTitle("کدام شهر را می‌خواهی؟")
+                            .setItems(labels) { _, which ->
+                                val p = candidates[which]
+                                loadWeatherAt(
+                                    p.optString("name", query), p.optString("country", ""),
+                                    p.getDouble("latitude"), p.getDouble("longitude")
+                                )
+                            }
+                            .setNegativeButton("لغو", null)
+                            .show()
+                    }
                 }
-
             } catch (e: Exception) {
-                runOnUiThread {
-                    status.text = e.message ?: "خطا در جست‌وجوی شهر"
-                }
+                runOnUiThread { status.text = e.message ?: "خطا در جست‌وجوی شهر" }
             }
         }
     }
@@ -220,7 +229,11 @@ class MainActivity : Activity() {
         hero.addView(label(name + "  " + country, 21, Color.WHITE, true, Gravity.CENTER))
 
         hero.addView(
-            label(c.optString("time").replace('T', ' '), 12, Color.WHITE, false, Gravity.CENTER)
+            label(
+                jalaliDate(c.optString("time").substringBefore('T')) + "  " +
+                c.optString("time").substringAfter('T', ""),
+                12, Color.WHITE, false, Gravity.CENTER
+            )
         )
 
         hero.addView(
@@ -338,7 +351,7 @@ class MainActivity : Activity() {
                 background = rounded(Color.WHITE, 15)
 
                 addView(
-                    label(dates.getString(i), 12, muted, false, Gravity.CENTER),
+                    label(jalaliDate(dates.getString(i)), 12, muted, false, Gravity.CENTER),
                     LinearLayout.LayoutParams(0, -2, 1.3f)
                 )
 
@@ -369,6 +382,51 @@ class MainActivity : Activity() {
             label("داده‌های جهانی هواشناسی • Open-Meteo", 11, muted, false, Gravity.CENTER),
             lp(-1, -2, 16)
         )
+    }
+
+    private fun jalaliDate(isoDate: String): String {
+        return try {
+            val parts = isoDate.split("-")
+            if (parts.size != 3) return isoDate
+            val gyFull = parts[0].toInt()
+            val gm = parts[1].toInt() - 1
+            val gd = parts[2].toInt() - 1
+            val monthDays = intArrayOf(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
+            val gy = gyFull - 1600
+            var dayNo = 365 * gy + (gy + 3) / 4 - (gy + 99) / 100 + (gy + 399) / 400
+            dayNo += monthDays[gm] + gd
+            if (gm > 1 && (gyFull % 4 == 0 && (gyFull % 100 != 0 || gyFull % 400 == 0))) dayNo++
+            var jDayNo = dayNo - 79
+            val jNp = jDayNo / 12053
+            jDayNo %= 12053
+            var jy = 979 + 33 * jNp + 4 * (jDayNo / 1461)
+            jDayNo %= 1461
+            if (jDayNo >= 366) {
+                jy += (jDayNo - 1) / 365
+                jDayNo = (jDayNo - 1) % 365
+            }
+            val jm: Int
+            val jd: Int
+            if (jDayNo < 186) {
+                jm = 1 + jDayNo / 31
+                jd = 1 + jDayNo % 31
+            } else {
+                jm = 7 + (jDayNo - 186) / 30
+                jd = 1 + (jDayNo - 186) % 30
+            }
+            val months = arrayOf("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+                "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
+            persianDigits(jd.toString() + " " + months[jm - 1] + " " + jy.toString())
+        } catch (_: Exception) {
+            isoDate
+        }
+    }
+
+    private fun persianDigits(value: String): String {
+        val digits = charArrayOf('۰','۱','۲','۳','۴','۵','۶','۷','۸','۹')
+        return value.map { ch ->
+            if (ch in '0'..'9') digits[ch - '0'] else ch
+        }.joinToString("")
     }
 
     private fun metric(title: String, value: String, emoji: String) =
