@@ -31,10 +31,11 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract project and apply fix
+      - name: Extract project and fix
         run: |
           unzip -o Zej-Weather-source.zip -d appsrc
           cp app/build.gradle appsrc/app/build.gradle
+          sed -i 's/singleLine = true/setSingleLine(true)/' appsrc/app/src/main/java/ir/zej/weather/MainActivity.kt
 
       - name: Build APK
         run: |
