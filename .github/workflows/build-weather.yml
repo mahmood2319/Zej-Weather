@@ -32,10 +32,10 @@ jobs:
           gradle-version: '8.9'
 
       - name: Prepare fixed signing key
+        if: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         run: |
-          test -n "$SIGNING_KEYSTORE_BASE64" || (echo "Missing SIGNING_KEYSTORE_BASE64 secret" && exit 1)
           mkdir -p "$RUNNER_TEMP/zej-signing"
           echo "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/zej-signing/zej-weather.jks"
           chmod 600 "$RUNNER_TEMP/zej-signing/zej-weather.jks"
@@ -77,19 +77,25 @@ jobs:
           print("Launcher icon configured:", path)
           PY
 
-      - name: Build signed release APK
+      - name: Build APK
         env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           ZEJ_KEYSTORE_FILE: ${{ runner.temp }}/zej-signing/zej-weather.jks
           ZEJ_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           ZEJ_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           ZEJ_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           cd appsrc
-          gradle --no-daemon :app:assembleRelease
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+            gradle --no-daemon :app:assembleRelease
+          else
+            echo "Signing secrets are not configured; building installable debug APK."
+            gradle --no-daemon :app:assembleDebug
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Zej-Weather-Signed-APK
-          path: appsrc/app/build/outputs/apk/release/app-release.apk
+          name: Zej-Weather-APK
+          path: appsrc/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
