@@ -200,6 +200,7 @@ class MainActivity : Activity() {
                     "&forecast_days=7&timezone=auto"
 
                 val data = getJson(url)
+                val air = try { getJson("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=$latitude&longitude=$longitude&current=us_aqi,european_aqi,pm2_5,pm10,dust,uv_index&timezone=auto") } catch (_: Exception) { null }
 
                 val c = data.getJSONObject("current")
                 val h = data.getJSONObject("hourly")
@@ -216,7 +217,7 @@ class MainActivity : Activity() {
                 }
 
                 runOnUiThread {
-                    showWeather(name, country, c, h, d, start)
+                    showWeather(name, country, c, h, d, start, air?.optJSONObject("current"))
                     status.text = "اطلاعات به‌روز از Open-Meteo"
                 }
 
@@ -234,7 +235,8 @@ class MainActivity : Activity() {
         c: JSONObject,
         h: JSONObject,
         d: JSONObject,
-        start: Int
+        start: Int,
+        air: JSONObject?
     ) {
         content.removeAllViews()
 
@@ -330,7 +332,59 @@ class MainActivity : Activity() {
             metric("تندباد", c.optDouble("wind_gusts_10m").toInt().toString() + " km/h", "💨"),
             LinearLayout.LayoutParams(0, -2, 1f)
         )
+
         content.addView(extraMetrics, lp(-1, -2, 7))
+
+        // Air quality and practical weather guidance
+        if (air != null) {
+            val aqi = air.optInt("us_aqi", -1)
+            val pm25 = air.optDouble("pm2_5", Double.NaN)
+            val pm10 = air.optDouble("pm10", Double.NaN)
+            val dust = air.optDouble("dust", Double.NaN)
+            val level = when {
+                aqi < 0 -> "اطلاعات موجود نیست"
+                aqi <= 50 -> "پاک و عالی"
+                aqi <= 100 -> "قابل قبول"
+                aqi <= 150 -> "برای گروه‌های حساس نامناسب"
+                aqi <= 200 -> "ناسالم"
+                aqi <= 300 -> "بسیار ناسالم"
+                else -> "خطرناک"
+            }
+            val airCard = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(16, 14, 16, 14)
+                background = rounded(Color.WHITE, 20)
+            }
+            airCard.addView(label("کیفیت هوا و سلامت", 17, ink, true, Gravity.RIGHT))
+            airCard.addView(label(
+                if (aqi >= 0) "شاخص کیفیت هوا: $aqi  •  $level" else level,
+                15, sky, true, Gravity.RIGHT
+            ))
+            val details = "PM2.5: " + (if (pm25.isNaN()) "—" else String.format(java.util.Locale.US, "%.1f", pm25)) +
+                "  •  PM10: " + (if (pm10.isNaN()) "—" else String.format(java.util.Locale.US, "%.1f", pm10)) +
+                "  •  گردوغبار: " + (if (dust.isNaN()) "—" else String.format(java.util.Locale.US, "%.1f", dust))
+            airCard.addView(label(details, 11, muted, false, Gravity.RIGHT))
+            content.addView(airCard, lp(-1, -2, 12))
+        }
+
+        val advice = when {
+            code >= 95 -> "هشدار: احتمال رعدوبرق؛ در فضای باز احتیاط کن."
+            code in 61..67 || code in 80..82 -> "بارندگی پیش‌بینی می‌شود؛ چتر همراه داشته باش."
+            code in 71..77 || code in 85..86 -> "هوای برفی است؛ مراقب لغزندگی مسیر باش."
+            c.optDouble("wind_gusts_10m") >= 45 -> "باد شدید است؛ در فضای باز مراقب باش."
+            c.optDouble("apparent_temperature") >= 35 -> "هوا بسیار گرم است؛ آب کافی بنوش و در سایه بمان."
+            c.optDouble("apparent_temperature") <= 0 -> "هوا سرد است؛ لباس گرم بپوش."
+            else -> "شرایط هوا نسبتاً مناسب است؛ پیش‌بینی ساعتی را هم بررسی کن."
+        }
+        val adviceCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(16, 12, 16, 12)
+            background = rounded(Color.rgb(255, 247, 230), 18)
+        }
+        adviceCard.addView(label("پیشنهاد هوشمند زیج", 16, ink, true, Gravity.RIGHT))
+        adviceCard.addView(label(advice, 13, ink, false, Gravity.RIGHT))
+        content.addView(adviceCard, lp(-1, -2, 10))
+
 
         content.addView(
             label("پیش‌بینی روزانه؛ برای دیدن ساعت‌ها یک روز را انتخاب کن", 17, ink, true, Gravity.RIGHT),
