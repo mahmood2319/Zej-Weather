@@ -30,6 +30,10 @@ class MainActivity : Activity() {
     private lateinit var cityInput: EditText
     private lateinit var status: TextView
     private lateinit var content: LinearLayout
+    private var selectedCityName = "تهران"
+    private var selectedCountryName = "ایران"
+    private var selectedLatitude = 35.6892
+    private var selectedLongitude = 51.3890
 
     private val ink = Color.rgb(53, 39, 31)
     private val muted = Color.rgb(132, 105, 83)
@@ -51,7 +55,12 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(43, 34, 29)
 
         buildUi()
-        loadWeatherAt("تهران", "ایران", 35.6892, 51.3890)
+        val prefs = getSharedPreferences("zej_weather", MODE_PRIVATE)
+        selectedCityName = prefs.getString("city", "تهران") ?: "تهران"
+        selectedCountryName = prefs.getString("country", "ایران") ?: "ایران"
+        selectedLatitude = java.lang.Double.longBitsToDouble(prefs.getLong("latitude", java.lang.Double.doubleToRawLongBits(35.6892)))
+        selectedLongitude = java.lang.Double.longBitsToDouble(prefs.getLong("longitude", java.lang.Double.doubleToRawLongBits(51.3890)))
+        loadWeatherAt(selectedCityName, selectedCountryName, selectedLatitude, selectedLongitude)
     }
 
     private fun buildUi() {
@@ -82,8 +91,9 @@ class MainActivity : Activity() {
 
         root.addView(cityInput, lp(-1, -2, 18))
 
-        root.addView(Button(this).apply {
-            text = "جست‌وجوی شهر"
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(Button(this).apply {
+            text = "جست‌وجو"
             isAllCaps = false
             typeface = Typeface.create(persianFont, Typeface.BOLD)
             setTextColor(Color.WHITE)
@@ -93,7 +103,16 @@ class MainActivity : Activity() {
                 val q = cityInput.text.toString().trim()
                 if (q.isNotEmpty()) searchCity(q)
             }
-        }, lp(-1, 52, 8))
+        }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { rightMargin = dp(6) })
+        actions.addView(Button(this).apply {
+            text = "به‌روزرسانی"
+            isAllCaps = false
+            typeface = Typeface.create(persianFont, Typeface.BOLD)
+            setTextColor(orange)
+            background = rounded(Color.WHITE, 18)
+            setOnClickListener { loadWeatherAt(selectedCityName, selectedCountryName, selectedLatitude, selectedLongitude) }
+        }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(6) })
+        root.addView(actions, lp(-1, -2, 8))
 
         status = label("در حال دریافت اطلاعات…", 13, muted, false, Gravity.CENTER)
         root.addView(status, lp(-1, -2, 10))
@@ -157,7 +176,15 @@ class MainActivity : Activity() {
         latitude: Double,
         longitude: Double
     ) {
-        status.text = "در حال دریافت پیش‌بینی واقعی…"
+        selectedCityName = name
+        selectedCountryName = country
+        selectedLatitude = latitude
+        selectedLongitude = longitude
+        getSharedPreferences("zej_weather", MODE_PRIVATE).edit()
+            .putString("city", name).putString("country", country)
+            .putLong("latitude", java.lang.Double.doubleToRawLongBits(latitude))
+            .putLong("longitude", java.lang.Double.doubleToRawLongBits(longitude)).apply()
+        status.text = "در حال دریافت پیش‌بینی برای $name…"
 
         io.execute {
             try {
