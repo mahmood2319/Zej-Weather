@@ -38,6 +38,8 @@ jobs:
           cp app/build.gradle appsrc/app/build.gradle
           mkdir -p appsrc/app/src/main/java/ir/zej/weather
           cp app/src/main/java/ir/zej/weather/MainActivity.kt appsrc/app/src/main/java/ir/zej/weather/MainActivity.kt
+          mkdir -p appsrc/app/src/main/assets/fonts
+          curl -L --fail --retry 3 https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Regular.ttf -o appsrc/app/src/main/assets/fonts/vazirmatn.ttf
 
       - name: Build APK
         run: |
