@@ -65,6 +65,12 @@ jobs:
           tree.write(path, encoding="utf-8", xml_declaration=True)
           print("Weather widget registered:", path)
           PY
+          mkdir -p appsrc/app/src/main/res/values
+          cat > appsrc/app/src/main/res/values/strings.xml <<'EOF'
+          <resources>
+              <string name="app_name">زیج</string>
+          </resources>
+          EOF
           mkdir -p appsrc/app/src/main/assets/fonts
           curl -L --fail --retry 3 https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Regular.ttf -o appsrc/app/src/main/assets/fonts/vazirmatn.ttf
 
