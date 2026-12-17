@@ -1,6 +1,7 @@
 
 package ir.zej.weather
 
+import android.app.AlertDialog
 import android.app.Activity
 import android.content.Context
 import android.os.Bundle
