@@ -58,6 +58,7 @@ class MainActivity : Activity() {
 
         buildUi()
         MorningBriefingScheduler.schedule(this)
+        WeatherLockCardScheduler.schedule(this)
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 530)
         }
@@ -245,6 +246,49 @@ class MainActivity : Activity() {
         guideTile.addView(guideText, LinearLayout.LayoutParams(0, -2, 1f))
         guideTile.addView(label("‹", 25, sky, true, Gravity.CENTER))
         root.addView(guideTile, lp(-1, -2, 0, 10))
+
+        val lockCardTile = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = rounded(Color.rgb(231, 242, 249), 16)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                val prefs = getSharedPreferences("zej_weather", MODE_PRIVATE)
+                val enabled = !prefs.getBoolean("lock_card_enabled", true)
+                prefs.edit().putBoolean("lock_card_enabled", enabled).apply()
+                if (enabled) {
+                    WeatherLockCardScheduler.schedule(this@MainActivity)
+                    Toast.makeText(this@MainActivity, "کارت صفحه قفل فعال شد؛ پس از دریافت هواشناسی نمایش داده می‌شود.", Toast.LENGTH_LONG).show()
+                    loadWeatherAt(selectedCityName, selectedCountryName, selectedLatitude, selectedLongitude)
+                } else {
+                    WeatherLockCardScheduler.cancel(this@MainActivity)
+                    WeatherLockCard.hide(this@MainActivity)
+                    Toast.makeText(this@MainActivity, "کارت صفحه قفل خاموش شد.", Toast.LENGTH_SHORT).show()
+                }
+                lockCardTile.removeAllViews()
+                lockCardTile.addView(TextView(this@MainActivity).apply { text = "🔒"; textSize = 22f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(42), dp(42)))
+                val t = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+                t.addView(label("کارت هواشناسی صفحه قفل", 13, ink, true, Gravity.RIGHT))
+                t.addView(label(if (enabled) "فعال • برای خاموش کردن لمس کن" else "خاموش • برای فعال کردن لمس کن", 10, muted, false, Gravity.RIGHT))
+                lockCardTile.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+                lockCardTile.addView(label("‹", 25, sky, true, Gravity.CENTER))
+            }
+        }
+        fun refreshLockTile() {
+            lockCardTile.removeAllViews()
+            val enabled = getSharedPreferences("zej_weather", MODE_PRIVATE).getBoolean("lock_card_enabled", true)
+            lockCardTile.addView(TextView(this).apply { text = "🔒"; textSize = 22f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(42), dp(42)))
+            val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            t.addView(label("کارت هواشناسی صفحه قفل", 13, ink, true, Gravity.RIGHT))
+            t.addView(label(if (enabled) "فعال • برای خاموش کردن لمس کن" else "خاموش • برای فعال کردن لمس کن", 10, muted, false, Gravity.RIGHT))
+            lockCardTile.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+            lockCardTile.addView(label("‹", 25, sky, true, Gravity.CENTER))
+        }
+        refreshLockTile()
+        root.addView(lockCardTile, lp(-1, -2, 0, 10))
 
         status = label("در حال دریافت اطلاعات…", 12, muted, false, Gravity.CENTER)
         status.setPadding(dp(8), dp(7), dp(8), dp(7))
@@ -463,6 +507,19 @@ class MainActivity : Activity() {
                         action = android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE
                     })
                     showWeather(name, country, c, h, d, start, air?.optJSONObject("current"))
+                    val lockEnabled = prefs.getBoolean("lock_card_enabled", true)
+                    if (lockEnabled) {
+                        val high = d.optJSONArray("temperature_2m_max")?.optDouble(0)?.toInt() ?: current.optDouble("temperature_2m").toInt()
+                        val low = d.optJSONArray("temperature_2m_min")?.optDouble(0)?.toInt() ?: current.optDouble("temperature_2m").toInt()
+                        val rain = d.optJSONArray("precipitation_probability_max")?.optInt(0) ?: 0
+                        WeatherLockCard.publish(
+                            this@MainActivity, name,
+                            current.optDouble("temperature_2m").toInt(),
+                            description(current.optInt("weather_code")),
+                            icon(current.optInt("weather_code"), current.optInt("is_day", 1) == 1),
+                            high, low, rain, current.optString("time").substringAfter('T', "")
+                        )
+                    }
                     status.text = "اطلاعات به‌روز از Open-Meteo"
                 }
 
