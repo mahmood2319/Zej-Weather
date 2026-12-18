@@ -40,10 +40,13 @@ jobs:
           cp app/src/main/java/ir/zej/weather/MainActivity.kt appsrc/app/src/main/java/ir/zej/weather/MainActivity.kt
           cp app/src/main/java/ir/zej/weather/SatelliteActivity.kt appsrc/app/src/main/java/ir/zej/weather/SatelliteActivity.kt
           cp app/src/main/java/ir/zej/weather/WeatherWidgetProvider.kt appsrc/app/src/main/java/ir/zej/weather/WeatherWidgetProvider.kt
+          cp app/src/main/java/ir/zej/weather/WeeklyWeatherWidgetProvider.kt appsrc/app/src/main/java/ir/zej/weather/WeeklyWeatherWidgetProvider.kt
           mkdir -p appsrc/app/src/main/res/layout appsrc/app/src/main/res/drawable appsrc/app/src/main/res/xml
           cp app/src/main/res/layout/widget_weather.xml appsrc/app/src/main/res/layout/widget_weather.xml
+          cp app/src/main/res/layout/widget_weekly_weather.xml appsrc/app/src/main/res/layout/widget_weekly_weather.xml
           cp app/src/main/res/drawable/widget_background.xml appsrc/app/src/main/res/drawable/widget_background.xml
           cp app/src/main/res/xml/widget_weather_info.xml appsrc/app/src/main/res/xml/widget_weather_info.xml
+          cp app/src/main/res/xml/widget_weekly_weather_info.xml appsrc/app/src/main/res/xml/widget_weekly_weather_info.xml
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
@@ -72,6 +75,13 @@ jobs:
           filt = ET.SubElement(receiver, "intent-filter")
           ET.SubElement(filt, "action", {a+"name":"android.appwidget.action.APPWIDGET_UPDATE"})
           ET.SubElement(receiver, "meta-data", {a+"name":"android.appwidget.provider", a+"resource":"@xml/widget_weather_info"})
+          for old in list(app.findall("receiver")):
+              if old.get(a + "name") == ".WeeklyWeatherWidgetProvider":
+                  app.remove(old)
+          weekly = ET.SubElement(app, "receiver", {a+"name":".WeeklyWeatherWidgetProvider", a+"exported":"true", a+"label":"پیش‌بینی هفتگی زیج"})
+          weekly_filter = ET.SubElement(weekly, "intent-filter")
+          ET.SubElement(weekly_filter, "action", {a+"name":"android.appwidget.action.APPWIDGET_UPDATE"})
+          ET.SubElement(weekly, "meta-data", {a+"name":"android.appwidget.provider", a+"resource":"@xml/widget_weekly_weather_info"})
           tree.write(path, encoding="utf-8", xml_declaration=True)
           print("Weather widget registered:", path)
           PY
