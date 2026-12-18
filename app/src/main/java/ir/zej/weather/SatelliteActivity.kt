@@ -54,14 +54,25 @@ class SatelliteActivity : Activity() {
                 override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest, error: android.webkit.WebResourceError) {
                     super.onReceivedError(view, request, error)
                     if (request.isForMainFrame) {
-                        view.loadDataWithBaseURL(null, "<html><body style='font-family:sans-serif;background:#eef5fa;color:#234;text-align:center;padding:32px;'><h3>بارگذاری صفحه ماهواره انجام نشد</h3><p>اتصال اینترنت را بررسی کن و دوباره وارد شو.</p></body></html>", "text/html", "UTF-8", null)
+                        view.loadDataWithBaseURL(
+                            "https://zej-weather.local/",
+                            "<html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='font-family:sans-serif;background:#eef5fa;color:#234;text-align:center;padding:32px;'><h3>بارگذاری نقشه انجام نشد</h3><p>اتصال اینترنت را بررسی کن.</p><button onclick='location.reload()' style='padding:12px 22px;border:0;border-radius:12px;background:#2570a3;color:white'>تلاش دوباره</button></body></html>",
+                            "text/html", "UTF-8", null
+                        )
                     }
+                }
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    super.onPageFinished(view, url)
+                    view.postDelayed({
+                        view.evaluateJavascript("if(window.zejMap){window.zejMap.invalidateSize(true)}", null)
+                    }, 350)
                 }
             }
             webChromeClient = WebChromeClient()
             setBackgroundColor(Color.rgb(224, 235, 242))
-            // بعض گوشی‌ها در WebView با شتاب‌دهی سخت‌افزاری صفحه سیاه نشان می‌دهند.
-            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+            // Leaflet و لایه‌های نقشه با رندر سخت‌افزاری WebView پایدارترند.
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
         }
         root.addView(map, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -108,12 +119,13 @@ html,body,#map{height:100%;width:100%;min-height:320px;margin:0;background:#dcea
 </style>
 </head>
 <body>
-<div id="map"><div class="note">در حال دریافت نقشه و تصاویر ماهواره‌ای…</div></div>
+<div id="map"><div class="note">در حال دریافت نقشه و تصاویر ماهواره‌ای…</div><div id="tileStatus" class="note" style="display:none;position:absolute;z-index:1000;top:12px;left:12px;right:12px;text-align:center">تصاویر ماهواره‌ای فعلاً دریافت نشدند؛ نقشه پایه همچنان در دسترس است.</div></div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 (function(){
  if(!window.L){document.getElementById('map').innerHTML='<div class="note">نقشه بارگذاری نشد. اینترنت را بررسی کن و دوباره تلاش کن.</div>';return;}
- var map=L.map('map',{zoomControl:true,worldCopyJump:true}).setView([20,0],2);
+ var map=L.map('map',{zoomControl:true,worldCopyJump:true,preferCanvas:false}).setView([20,0],2);
+ window.zejMap=map;
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
    maxZoom:9, attribution:'© OpenStreetMap'
  }).addTo(map);
@@ -121,6 +133,14 @@ html,body,#map{height:100%;width:100%;min-height:320px;margin:0;background:#dcea
    minZoom:0,maxZoom:9,opacity:0.92,
    attribution:'Imagery: NASA GIBS / EOSDIS'
  }).addTo(map);
+ nasa.on('tileerror',function(){
+   var n=document.getElementById('tileStatus');
+   if(n){n.style.display='block';}
+ });
+ nasa.on('tileload',function(){
+   var n=document.getElementById('tileStatus');
+   if(n){n.style.display='none';}
+ });
  window.zejSetView=function(lat,lon,z){map.setView([lat,lon],z);};
  window.zejRefresh=function(){nasa.redraw();};
  L.control.scale({imperial:false}).addTo(map);
