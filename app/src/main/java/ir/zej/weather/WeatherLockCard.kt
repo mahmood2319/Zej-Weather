@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.widget.RemoteViews
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -58,7 +59,7 @@ object WeatherLockCard {
             val channel = NotificationChannel(
                 CHANNEL_ID, "کارت هواشناسی صفحه قفل", NotificationManager.IMPORTANCE_LOW
             ).apply {
-                this.description = "نمایش آرام وضعیت فعلی هوا روی صفحه قفل"
+                this.description = "نمایش کارت رنگی وضعیت هوا روی صفحه قفل"
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 setShowBadge(false)
             }
@@ -69,24 +70,35 @@ object WeatherLockCard {
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
         )
         val line = "$weatherIcon $temperature°  $description  |  بیشینه $high° • کمینه $low°  |  بارش $rain٪"
+        val compact = RemoteViews(context.packageName, R.layout.lock_card_weather).apply {
+            setTextViewText(R.id.weather_card_city, "زیج • $city")
+            setTextViewText(R.id.weather_card_updated, if (updated.isNotBlank()) updated else "اکنون")
+            setTextViewText(R.id.weather_card_icon, weatherIcon)
+            setTextViewText(R.id.weather_card_temperature, "$temperature°")
+            setTextViewText(R.id.weather_card_description, description)
+            setTextViewText(R.id.weather_card_details, "بیشینه $high°   •   کمینه $low°   •   احتمال بارش $rain٪")
+        }
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             android.app.Notification.Builder(context, CHANNEL_ID)
         } else {
             android.app.Notification.Builder(context)
         }
-        val notification = builder
+        val notificationBuilder = builder
             .setSmallIcon(context.applicationInfo.icon)
             .setContentTitle("زیج • $city")
             .setContentText(line)
-            .setStyle(android.app.Notification.BigTextStyle().bigText(line + if (updated.isNotBlank()) "\nآخرین به‌روزرسانی: $updated" else ""))
+            .setCustomContentView(compact)
+            .setCustomBigContentView(compact)
             .setContentIntent(open)
             .setCategory(android.app.Notification.CATEGORY_STATUS)
             .setVisibility(android.app.Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
-            .build()
-        manager.notify(NOTIFICATION_ID, notification)
+        if (Build.VERSION.SDK_INT >= 31) {
+            notificationBuilder.setForegroundServiceBehavior(android.app.Notification.FOREGROUND_SERVICE_DEFERRED)
+        }
+        manager.notify(NOTIFICATION_ID, notificationBuilder.build())
     }
 
     fun hide(context: Context) {
