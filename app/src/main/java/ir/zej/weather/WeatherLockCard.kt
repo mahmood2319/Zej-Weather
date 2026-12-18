@@ -88,9 +88,9 @@ object WeatherLockCard {
             .setContentTitle("زیج • $city")
             .setContentText(line)
             .setStyle(android.app.Notification.DecoratedCustomViewStyle())
-            // Keep the collapsed notification in Android's standard template for maximum
-            // compatibility with lock screens and OEM skins (including Xiaomi HyperOS).
-            // Use the colorful RemoteViews only when the user expands the notification.
+            // Show the colorful RemoteViews in both collapsed and expanded states.
+            // This restores the actual lock-screen card instead of leaving only a plain text row.
+            .setCustomContentView(compact)
             .setCustomBigContentView(compact)
             .setContentIntent(open)
             .setCategory(android.app.Notification.CATEGORY_STATUS)
