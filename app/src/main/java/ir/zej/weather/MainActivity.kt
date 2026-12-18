@@ -68,101 +68,166 @@ class MainActivity : Activity() {
     }
 
     private fun buildUi() {
-        val scroll = ScrollView(this)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+        }
 
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 18, 18, 28)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(16), dp(12), dp(16), dp(28))
             setBackgroundColor(cream)
         }
-
         scroll.addView(root)
         setContentView(scroll)
 
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(16, 10, 16, 14) }
-        brand.addView(label("☀️  ☁️", 30, sky, true, Gravity.CENTER))
-        brand.addView(label("زیج", 30, ink, true, Gravity.CENTER))
-        brand.addView(label("هواشناسی جهان؛ همیشه همراه تو", 13, muted, false, Gravity.CENTER))
-        root.addView(brand, lp(-1, -2, 0, 12))
+        // Compact brand header: less empty space, clearer hierarchy.
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(4), dp(5), dp(4), dp(12))
+        }
+        val brandMark = TextView(this).apply {
+            text = "☀️"
+            textSize = 29f
+            gravity = Gravity.CENTER
+        }
+        brand.addView(brandMark, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val brandText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        brandText.addView(label("زیج", 24, ink, true, Gravity.RIGHT))
+        brandText.addView(label("هواشناسی جهان", 12, muted, false, Gravity.RIGHT))
+        brand.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
+        brand.addView(TextView(this).apply {
+            text = "آب‌وهوا، دقیق و ساده"
+            textSize = 10f
+            typeface = persianFont
+            setTextColor(muted)
+            gravity = Gravity.CENTER
+            setPadding(dp(9), dp(7), dp(9), dp(7))
+            background = rounded(Color.WHITE, 20)
+        })
+        root.addView(brand, lp(-1, -2, 0, 8))
 
+        // Search panel.
+        val searchCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), dp(12), dp(13), dp(13))
+            background = rounded(Color.WHITE, 22)
+        }
+        searchCard.addView(label("جست‌وجوی شهر", 14, ink, true, Gravity.RIGHT))
         cityInput = EditText(this).apply {
-            hint = "نام شهر؛ مثلاً Berlin یا تهران"
-            textSize = 15f
+            hint = "نام شهر را وارد کن؛ مثلاً تهران یا Berlin"
+            textSize = 14f
             setSingleLine(true)
             setTextColor(ink)
             setHintTextColor(muted)
             typeface = persianFont
-            setPadding(16, 10, 16, 10)
-            background = rounded(Color.rgb(255, 255, 255), 20)
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+            setPadding(dp(13), dp(9), dp(13), dp(9))
+            background = rounded(cream, 14)
         }
+        searchCard.addView(cityInput, lp(-1, dp(48), 7, 9))
 
-        root.addView(cityInput, lp(-1, -2, 18))
-
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(Button(this).apply {
-            text = "جست‌وجو"
-            isAllCaps = false
-            typeface = Typeface.create(persianFont, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = rounded(orange, 18)
-
-            setOnClickListener {
-                val q = cityInput.text.toString().trim()
-                if (q.isNotEmpty()) searchCity(q)
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        fun actionButton(title: String, fill: Int, textColor: Int, onTap: () -> Unit): TextView {
+            return TextView(this).apply {
+                text = title
+                textSize = 14f
+                typeface = Typeface.create(persianFont, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                setTextColor(textColor)
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                background = rounded(fill, 14)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onTap() }
             }
-        }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { rightMargin = dp(6) })
-        actions.addView(Button(this).apply {
-            text = "به‌روزرسانی"
-            isAllCaps = false
-            typeface = Typeface.create(persianFont, Typeface.BOLD)
-            setTextColor(orange)
-            background = rounded(Color.WHITE, 18)
-            setOnClickListener { loadWeatherAt(selectedCityName, selectedCountryName, selectedLatitude, selectedLongitude) }
-        }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(6) })
-        root.addView(actions, lp(-1, -2, 8))
-        val favoriteHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        favoriteHeader.addView(label("شهرهای من", 17, ink, true, Gravity.RIGHT), LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        actions.addView(actionButton("جست‌وجوی شهر", orange, Color.WHITE) {
+            val q = cityInput.text.toString().trim()
+            if (q.isNotEmpty()) searchCity(q)
+            else Toast.makeText(this, "نام شهر را وارد کن.", Toast.LENGTH_SHORT).show()
+        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
+        actions.addView(actionButton("به‌روزرسانی", cream, ink) {
+            loadWeatherAt(selectedCityName, selectedCountryName, selectedLatitude, selectedLongitude)
+        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
+        searchCard.addView(actions)
+        root.addView(searchCard, lp(-1, -2, 0, 12))
+
+        // Saved cities: a clear section with a small secondary add action.
+        val favoriteHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        favoriteHeader.addView(label("شهرهای من", 17, ink, true, Gravity.RIGHT),
+            LinearLayout.LayoutParams(0, -2, 1f))
         favoriteHeader.addView(TextView(this).apply {
-            text = "＋ افزودن به علاقه‌مندی‌ها"
-            textSize = 12.5f
+            text = "＋ افزودن شهر"
+            textSize = 12f
             typeface = Typeface.create(persianFont, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            minWidth = dp(178)
-            minHeight = dp(48)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = rounded(orange, 14)
+            setTextColor(orange)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = rounded(Color.WHITE, 14)
+            isClickable = true
+            isFocusable = true
             setOnClickListener { addCurrentFavorite() }
-        }, LinearLayout.LayoutParams(-2, dp(48)))
-        root.addView(favoriteHeader, lp(-1, -2, 14, 4))
-        favoritesContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(favoritesContainer) }, lp(-1, -2, 2, 8))
-        root.addView(TextView(this).apply {
-            text = "🛰️  تصاویر ماهواره‌ای"
-            textSize = 16f
-            typeface = Typeface.create(persianFont, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            minHeight = dp(56)
+        }, LinearLayout.LayoutParams(-2, dp(40)))
+        root.addView(favoriteHeader, lp(-1, -2, 0, 4))
+        favoritesContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        root.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(favoritesContainer)
+        }, lp(-1, -2, 0, 10))
+
+        // Satellite is a secondary navigation tile, not a competing primary action.
+        val satelliteTile = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = rounded(sky, 18)
+            background = rounded(Color.rgb(226, 239, 247), 16)
             isClickable = true
             isFocusable = true
             setOnClickListener {
                 startActivity(android.content.Intent(this@MainActivity, SatelliteActivity::class.java))
             }
-        }, lp(-1, 58, 10))
+        }
+        satelliteTile.addView(TextView(this).apply {
+            text = "🛰️"
+            textSize = 23f
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val satelliteText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        satelliteText.addView(label("نقشه و تصاویر ماهواره‌ای", 13, ink, true, Gravity.RIGHT))
+        satelliteText.addView(label("مشاهده وضعیت ابرها و سطح زمین", 10, muted, false, Gravity.RIGHT))
+        satelliteTile.addView(satelliteText, LinearLayout.LayoutParams(0, -2, 1f))
+        satelliteTile.addView(label("‹", 25, sky, true, Gravity.CENTER))
+        root.addView(satelliteTile, lp(-1, -2, 0, 10))
 
-        status = label("در حال دریافت اطلاعات…", 13, muted, false, Gravity.CENTER)
-        root.addView(status, lp(-1, -2, 10))
+        status = label("در حال دریافت اطلاعات…", 12, muted, false, Gravity.CENTER)
+        status.setPadding(dp(8), dp(7), dp(8), dp(7))
+        status.background = rounded(Color.WHITE, 14)
+        root.addView(status, lp(-1, -2, 0, 8))
 
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-
-        root.addView(content, lp(-1, -2, 8))
+        root.addView(content, lp(-1, -2, 0, 8))
     }
-
 
     private fun favoriteArray(): org.json.JSONArray {
         val raw = getSharedPreferences("zej_weather", MODE_PRIVATE).getString("favorite_cities", "[]") ?: "[]"
