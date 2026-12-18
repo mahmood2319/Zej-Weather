@@ -1,0 +1,124 @@
+package ir.zej.weather
+
+import android.app.Activity
+import android.graphics.Color
+import android.os.Bundle
+import android.view.Gravity
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+
+class SatelliteActivity : Activity() {
+    private lateinit var map: WebView
+    private val ink = Color.rgb(27, 49, 72)
+    private val blue = Color.rgb(37, 112, 163)
+    private val cream = Color.rgb(241, 247, 251)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(24, 67, 103)
+        window.navigationBarColor = Color.rgb(24, 67, 103)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(cream)
+            setPadding(12, 12, 12, 8)
+        }
+        val title = TextView(this).apply {
+            text = "🛰️  تصاویر ماهواره‌ای زیج"
+            textSize = 20f
+            setTextColor(ink)
+            gravity = Gravity.CENTER
+            setPadding(8, 8, 8, 12)
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        }
+        root.addView(title, LinearLayout.LayoutParams(-1, -2))
+
+        val regions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        addRegion(regions, "جهان", 20.0, 0.0, 2)
+        addRegion(regions, "ایران", 32.0, 53.0, 5)
+        addRegion(regions, "خاورمیانه", 29.0, 45.0, 4)
+        addRegion(regions, "اروپا", 51.0, 12.0, 4)
+        root.addView(regions, LinearLayout.LayoutParams(-1, dp(48)))
+
+        map = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadsImagesAutomatically = true
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER
+            webViewClient = WebViewClient()
+            webChromeClient = WebChromeClient()
+            setBackgroundColor(Color.rgb(224, 235, 242))
+        }
+        root.addView(map, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val footer = TextView(this).apply {
+            text = "تصاویر ماهواره‌ای ناسا • آخرین تصویر در دسترس؛ نه پخش زنده لحظه‌ای"
+            textSize = 11f
+            setTextColor(Color.rgb(95, 116, 132))
+            gravity = Gravity.CENTER
+            setPadding(4, 8, 4, 4)
+        }
+        root.addView(footer, LinearLayout.LayoutParams(-1, -2))
+        setContentView(root)
+        map.loadDataWithBaseURL("https://zej-weather.local/", html(), "text/html", "UTF-8", null)
+    }
+
+    private fun addRegion(row: LinearLayout, caption: String, lat: Double, lon: Double, zoom: Int) {
+        val button = Button(this).apply {
+            text = caption
+            isAllCaps = false
+            textSize = 11f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(blue)
+            setOnClickListener {
+                map.evaluateJavascript("if(window.zejSetView){window.zejSetView($lat,$lon,$zoom);}", null)
+            }
+        }
+        row.addView(button, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+            leftMargin = dp(2)
+            rightMargin = dp(2)
+        })
+    }
+
+    private fun html(): String = """
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+html,body,#map{height:100%;width:100%;margin:0;background:#dceaf2}
+.leaflet-control-attribution{font-size:9px!important}
+.leaflet-control-zoom a{color:#184367!important}
+.note{font-family:sans-serif;background:#fff;padding:7px 10px;border-radius:10px;box-shadow:0 2px 8px #0002;font-size:12px;color:#234}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+ if(!window.L){document.getElementById('map').innerHTML='<div class="note">بارگذاری نقشه ممکن نشد؛ اتصال اینترنت را بررسی کن.</div>';return;}
+ var map=L.map('map',{zoomControl:true,worldCopyJump:true}).setView([20,0],2);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+   maxZoom:9, attribution:'© OpenStreetMap'
+ }).addTo(map);
+ var nasa=L.tileLayer('https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/default/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg',{
+   minZoom:0,maxZoom:9,opacity:0.92,
+   attribution:'Imagery: NASA GIBS / EOSDIS'
+ }).addTo(map);
+ window.zejSetView=function(lat,lon,z){map.setView([lat,lon],z);};
+ window.zejRefresh=function(){nasa.redraw();};
+ L.control.scale({imperial:false}).addTo(map);
+})();
+</script>
+</body>
+</html>
+""".trimIndent()
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+}
