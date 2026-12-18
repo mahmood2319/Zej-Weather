@@ -87,6 +87,7 @@ object WeatherLockCard {
             .setSmallIcon(context.applicationInfo.icon)
             .setContentTitle("زیج • $city")
             .setContentText(line)
+            .setStyle(android.app.Notification.DecoratedCustomViewStyle())
             .setCustomContentView(compact)
             .setCustomBigContentView(compact)
             .setContentIntent(open)
