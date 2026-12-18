@@ -69,6 +69,9 @@ class MainActivity : Activity() {
         ensureInitialFavorite()
         renderFavorites()
         loadWeatherAt(selectedCityName, selectedCountryName, selectedLatitude, selectedLongitude)
+        if (!prefs.getBoolean("onboarding_completed", false)) {
+            root.post { showOnboarding(0) }
+        }
     }
 
     private fun buildUi() {
@@ -221,6 +224,28 @@ class MainActivity : Activity() {
         satelliteTile.addView(label("‹", 25, sky, true, Gravity.CENTER))
         root.addView(satelliteTile, lp(-1, -2, 0, 10))
 
+        val guideTile = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = rounded(Color.WHITE, 16)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showOnboarding(0) }
+        }
+        guideTile.addView(TextView(this).apply {
+            text = "📘"
+            textSize = 22f
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val guideText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        guideText.addView(label("راهنمای شروع و امکانات زیج", 13, ink, true, Gravity.RIGHT))
+        guideText.addView(label("هر زمان خواستی، مراحل استفاده را دوباره ببین", 10, muted, false, Gravity.RIGHT))
+        guideTile.addView(guideText, LinearLayout.LayoutParams(0, -2, 1f))
+        guideTile.addView(label("‹", 25, sky, true, Gravity.CENTER))
+        root.addView(guideTile, lp(-1, -2, 0, 10))
+
         status = label("در حال دریافت اطلاعات…", 12, muted, false, Gravity.CENTER)
         status.setPadding(dp(8), dp(7), dp(8), dp(7))
         status.background = rounded(Color.WHITE, 14)
@@ -231,6 +256,36 @@ class MainActivity : Activity() {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
         root.addView(content, lp(-1, -2, 0, 8))
+    }
+
+    private fun showOnboarding(startPage: Int = 0) {
+        val pages = listOf(
+            "۱ از ۶ • انتخاب شهر" to "از بخش «جست‌وجوی شهر» نام شهر را وارد کن. شهر درست را از فهرست نتایج انتخاب کن تا وضعیت فعلی و پیش‌بینی آن نمایش داده شود.",
+            "۲ از ۶ • شهرهای من" to "با دکمه «＋ افزودن شهر»، شهر فعلی را ذخیره کن. برای دیدن آب‌وهوای شهرهای ذخیره‌شده روی نامشان بزن؛ برای حذف یک شهر، انگشتت را روی آن نگه دار.",
+            "۳ از ۶ • هشدارها و گزارش صبحگاهی" to "هشدارهای باران، یخبندان، گرمای شدید، باد و رعدوبرق در صفحه هواشناسی نمایش داده می‌شوند. گزارش صبحگاهی شهر انتخاب‌شده حدود ساعت ۵:۳۰ ارسال می‌شود؛ برای دریافت اعلان، اجازه اعلان‌های زیج را فعال نگه دار. زمان ارسال ممکن است به‌دلیل مدیریت باتری گوشی کمی جابه‌جا شود.",
+            "۴ از ۶ • ویجت‌های زیج" to "برای افزودن ویجت، روی فضای خالی صفحه اصلی گوشی چند لحظه نگه دار، وارد بخش «ابزارک‌ها / Widgets» شو و ویجت هواشناسی زیج یا پیش‌بینی هفتگی را انتخاب کن. نام گزینه‌ها در گوشی‌های مختلف کمی فرق دارد.",
+            "۵ از ۶ • نقشه و تصاویر ماهواره‌ای" to "از کارت «نقشه و تصاویر ماهواره‌ای» وارد بخش نقشه شو. نمایش لایه‌های نقشه به اینترنت پایدار نیاز دارد و ممکن است بارگذاری تصاویر کمی زمان ببرد.",
+            "۶ از ۶ • نکته مهم برای شیائومی" to "اگر اعلان‌ها به‌موقع نمی‌رسند، در تنظیمات گوشی وارد برنامه‌ها > زیج > باتری شو و در صورت وجود گزینه «بدون محدودیت» را انتخاب کن. همچنین اجازه اعلان‌ها را روشن بگذار. مسیر و نام گزینه‌ها با نسخه HyperOS یا MIUI فرق می‌کند."
+        )
+        val index = startPage.coerceIn(0, pages.lastIndex)
+        val prefs = getSharedPreferences("zej_weather", MODE_PRIVATE)
+        val builder = AlertDialog.Builder(this)
+            .setTitle("راهنمای زیج — ${pages[index].first}")
+            .setMessage(pages[index].second)
+            .setNegativeButton(if (index == pages.lastIndex) "پایان" else "بعداً") { _, _ ->
+                prefs.edit().putBoolean("onboarding_completed", true).apply()
+            }
+            .setPositiveButton(if (index == pages.lastIndex) "تمام شد" else "بعدی") { _, _ ->
+                if (index == pages.lastIndex) {
+                    prefs.edit().putBoolean("onboarding_completed", true).apply()
+                } else {
+                    showOnboarding(index + 1)
+                }
+            }
+        if (index > 0) {
+            builder.setNeutralButton("قبلی") { _, _ -> showOnboarding(index - 1) }
+        }
+        builder.show()
     }
 
     private fun favoriteArray(): org.json.JSONArray {
