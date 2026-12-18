@@ -255,27 +255,6 @@ class MainActivity : Activity() {
             background = rounded(Color.rgb(231, 242, 249), 16)
             isClickable = true
             isFocusable = true
-            setOnClickListener {
-                val prefs = getSharedPreferences("zej_weather", MODE_PRIVATE)
-                val enabled = !prefs.getBoolean("lock_card_enabled", true)
-                prefs.edit().putBoolean("lock_card_enabled", enabled).apply()
-                if (enabled) {
-                    WeatherLockCardScheduler.schedule(this@MainActivity)
-                    Toast.makeText(this@MainActivity, "کارت صفحه قفل فعال شد؛ پس از دریافت هواشناسی نمایش داده می‌شود.", Toast.LENGTH_LONG).show()
-                    loadWeatherAt(selectedCityName, selectedCountryName, selectedLatitude, selectedLongitude)
-                } else {
-                    WeatherLockCardScheduler.cancel(this@MainActivity)
-                    WeatherLockCard.hide(this@MainActivity)
-                    Toast.makeText(this@MainActivity, "کارت صفحه قفل خاموش شد.", Toast.LENGTH_SHORT).show()
-                }
-                lockCardTile.removeAllViews()
-                lockCardTile.addView(TextView(this@MainActivity).apply { text = "🔒"; textSize = 22f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(42), dp(42)))
-                val t = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
-                t.addView(label("کارت هواشناسی صفحه قفل", 13, ink, true, Gravity.RIGHT))
-                t.addView(label(if (enabled) "فعال • برای خاموش کردن لمس کن" else "خاموش • برای فعال کردن لمس کن", 10, muted, false, Gravity.RIGHT))
-                lockCardTile.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
-                lockCardTile.addView(label("‹", 25, sky, true, Gravity.CENTER))
-            }
         }
         fun refreshLockTile() {
             lockCardTile.removeAllViews()
@@ -286,6 +265,21 @@ class MainActivity : Activity() {
             t.addView(label(if (enabled) "فعال • برای خاموش کردن لمس کن" else "خاموش • برای فعال کردن لمس کن", 10, muted, false, Gravity.RIGHT))
             lockCardTile.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
             lockCardTile.addView(label("‹", 25, sky, true, Gravity.CENTER))
+        }
+        lockCardTile.setOnClickListener {
+            val prefs = getSharedPreferences("zej_weather", MODE_PRIVATE)
+            val enabled = !prefs.getBoolean("lock_card_enabled", true)
+            prefs.edit().putBoolean("lock_card_enabled", enabled).apply()
+            if (enabled) {
+                WeatherLockCardScheduler.schedule(this@MainActivity)
+                Toast.makeText(this@MainActivity, "کارت صفحه قفل فعال شد؛ پس از دریافت هواشناسی نمایش داده می‌شود.", Toast.LENGTH_LONG).show()
+                loadWeatherAt(selectedCityName, selectedCountryName, selectedLatitude, selectedLongitude)
+            } else {
+                WeatherLockCardScheduler.cancel(this@MainActivity)
+                WeatherLockCard.hide(this@MainActivity)
+                Toast.makeText(this@MainActivity, "کارت صفحه قفل خاموش شد.", Toast.LENGTH_SHORT).show()
+            }
+            refreshLockTile()
         }
         refreshLockTile()
         root.addView(lockCardTile, lp(-1, -2, 0, 10))
