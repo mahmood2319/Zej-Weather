@@ -14,6 +14,7 @@ import android.widget.TextView
 
 class SatelliteActivity : Activity() {
     private lateinit var map: WebView
+    private lateinit var status: TextView
     private val ink = Color.rgb(27, 49, 72)
     private val blue = Color.rgb(37, 112, 163)
     private val cream = Color.rgb(241, 247, 251)
@@ -54,6 +55,7 @@ class SatelliteActivity : Activity() {
                 override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest, error: android.webkit.WebResourceError) {
                     super.onReceivedError(view, request, error)
                     if (request.isForMainFrame) {
+                        status.text = "اتصال نقشه برقرار نشد؛ اینترنت را بررسی و دوباره تلاش کن."
                         view.loadDataWithBaseURL(
                             "https://zej-weather.local/",
                             "<html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='font-family:sans-serif;background:#eef5fa;color:#234;text-align:center;padding:32px;'><h3>بارگذاری نقشه انجام نشد</h3><p>اتصال اینترنت را بررسی کن.</p><button onclick='location.reload()' style='padding:12px 22px;border:0;border-radius:12px;background:#2570a3;color:white'>تلاش دوباره</button></body></html>",
@@ -64,20 +66,49 @@ class SatelliteActivity : Activity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
+                    status.text = "صفحه نقشه بارگذاری شد؛ در انتظار دریافت لایه‌های نقشه و ماهواره…"
                     view.postDelayed({
                         view.evaluateJavascript("if(window.zejMap){window.zejMap.invalidateSize(true)}", null)
                     }, 350)
                 }
             }
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                    if (message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                        runOnUiThread { status.text = "خطای دریافت نقشه: " + message.message().take(110) }
+                    }
+                    return true
+                }
+            }
             setBackgroundColor(Color.rgb(224, 235, 242))
             // Leaflet و لایه‌های نقشه با رندر سخت‌افزاری WebView پایدارترند.
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
         }
         root.addView(map, LinearLayout.LayoutParams(-1, 0, 1f))
 
+        status = TextView(this).apply {
+            text = "در حال بارگذاری نقشه؛ لطفاً چند لحظه صبر کن…"
+            textSize = 12f
+            setTextColor(ink)
+            gravity = Gravity.CENTER
+            setPadding(8, dp(7), 8, dp(7))
+        }
+        root.addView(status, LinearLayout.LayoutParams(-1, -2))
+        val retry = Button(this).apply {
+            text = "تلاش دوباره برای بارگذاری نقشه"
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(blue)
+            setOnClickListener {
+                status.text = "در حال تلاش دوباره…"
+                map.loadDataWithBaseURL("https://zej-weather.local/", html(), "text/html", "UTF-8", null)
+            }
+        }
+        root.addView(retry, LinearLayout.LayoutParams(-1, dp(44)))
+
         val footer = TextView(this).apply {
-            text = "تصاویر ماهواره‌ای ناسا • آخرین تصویر در دسترس؛ نه پخش زنده لحظه‌ای"
+            text = "تصاویر ناسا با تأخیر به‌روزرسانی می‌شوند؛ پخش زنده نیست."
             textSize = 11f
             setTextColor(Color.rgb(95, 116, 132))
             gravity = Gravity.CENTER
@@ -120,11 +151,11 @@ html,body,#map{height:100%;width:100%;min-height:320px;margin:0;background:#dcea
 </head>
 <body>
 <div id="map"><div class="note">در حال دریافت نقشه و تصاویر ماهواره‌ای…</div><div id="tileStatus" class="note" style="display:none;position:absolute;z-index:1000;top:12px;left:12px;right:12px;text-align:center">تصاویر ماهواره‌ای فعلاً دریافت نشدند؛ نقشه پایه همچنان در دسترس است.</div></div>
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" onerror="this.onerror=null;this.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'"></script>
 <script>
 (function(){
- if(!window.L){document.getElementById('map').innerHTML='<div class="note">نقشه بارگذاری نشد. اینترنت را بررسی کن و دوباره تلاش کن.</div>';return;}
- var map=L.map('map',{zoomControl:true,worldCopyJump:true,preferCanvas:false}).setView([20,0],2);
+ if(!window.L){document.getElementById('map').innerHTML='<div class="note" style="margin:18px;text-align:center">کتابخانه نقشه از اینترنت دریافت نشد.<br>اینترنت یا دسترسی به سرویس نقشه را بررسی کن و دکمه تلاش دوباره را بزن.</div>';return;}
+ var map=L.map('map',{zoomControl:true,worldCopyJump:true,preferCanvas:true}).setView([20,0],2);
  window.zejMap=map;
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
    maxZoom:9, attribution:'© OpenStreetMap'
@@ -135,7 +166,7 @@ html,body,#map{height:100%;width:100%;min-height:320px;margin:0;background:#dcea
  }).addTo(map);
  nasa.on('tileerror',function(){
    var n=document.getElementById('tileStatus');
-   if(n){n.style.display='block';}
+   if(n){n.style.display='block';n.innerHTML='تصویر ماهواره‌ای دریافت نشد؛ نقشه پایه را می‌توانی ببینی.';}
  });
  nasa.on('tileload',function(){
    var n=document.getElementById('tileStatus');
