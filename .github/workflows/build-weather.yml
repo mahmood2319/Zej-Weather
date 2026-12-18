@@ -1,4 +1,5 @@
 name: Build Zej Weather APK
+# Rebuild after satellite WebView rendering fix
 
 on:
   workflow_dispatch:
