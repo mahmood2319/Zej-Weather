@@ -48,7 +48,7 @@ class SatelliteActivity : Activity() {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.loadsImagesAutomatically = true
-            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             webViewClient = WebViewClient()
             webChromeClient = WebChromeClient()
             setBackgroundColor(Color.rgb(224, 235, 242))
