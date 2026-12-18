@@ -122,25 +122,36 @@ class MainActivity : Activity() {
         root.addView(actions, lp(-1, -2, 8))
         val favoriteHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         favoriteHeader.addView(label("شهرهای من", 17, ink, true, Gravity.RIGHT), LinearLayout.LayoutParams(0, -2, 1f))
-        favoriteHeader.addView(Button(this).apply {
-            text = "＋ ذخیره شهر فعلی"; isAllCaps = false; textSize = 12f; typeface = persianFont
-            setTextColor(Color.WHITE); background = rounded(orange, 14)
+        favoriteHeader.addView(TextView(this).apply {
+            text = "＋ افزودن به علاقه‌مندی‌ها"
+            textSize = 12.5f
+            typeface = Typeface.create(persianFont, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            minWidth = dp(178)
+            minHeight = dp(48)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = rounded(orange, 14)
             setOnClickListener { addCurrentFavorite() }
-        }, lp(-2, 42))
+        }, LinearLayout.LayoutParams(-2, dp(48)))
         root.addView(favoriteHeader, lp(-1, -2, 14, 4))
         favoritesContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(favoritesContainer) }, lp(-1, -2, 2, 8))
-        root.addView(Button(this).apply {
-            text = "🛰️  مشاهده تصاویر ماهواره‌ای"
-            isAllCaps = false
-            textSize = 15f
+        root.addView(TextView(this).apply {
+            text = "🛰️  تصاویر ماهواره‌ای"
+            textSize = 16f
             typeface = Typeface.create(persianFont, Typeface.BOLD)
+            gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
+            minHeight = dp(56)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
             background = rounded(sky, 18)
+            isClickable = true
+            isFocusable = true
             setOnClickListener {
                 startActivity(android.content.Intent(this@MainActivity, SatelliteActivity::class.java))
             }
-        }, lp(-1, 54, 10))
+        }, lp(-1, 58, 10))
 
         status = label("در حال دریافت اطلاعات…", 13, muted, false, Gravity.CENTER)
         root.addView(status, lp(-1, -2, 10))
@@ -283,6 +294,22 @@ class MainActivity : Activity() {
                 val c = data.getJSONObject("current")
                 val h = data.getJSONObject("hourly")
                 val d = data.getJSONObject("daily")
+                val weeklyWidget = org.json.JSONArray()
+                val dayTimes = d.optJSONArray("time")
+                val dayCodes = d.optJSONArray("weather_code")
+                val dayHigh = d.optJSONArray("temperature_2m_max")
+                val dayLow = d.optJSONArray("temperature_2m_min")
+                val dayRain = d.optJSONArray("precipitation_probability_max")
+                if (dayTimes != null && dayCodes != null && dayHigh != null && dayLow != null) {
+                    for (wi in 0 until minOf(7, dayTimes.length())) {
+                        weeklyWidget.put(JSONObject()
+                            .put("date", jalaliDate(dayTimes.getString(wi)))
+                            .put("icon", icon(dayCodes.optInt(wi), true))
+                            .put("high", dayHigh.optDouble(wi).toInt())
+                            .put("low", dayLow.optDouble(wi).toInt())
+                            .put("rain", dayRain?.optInt(wi, 0) ?: 0))
+                    }
+                }
 
                 val times = h.getJSONArray("time")
                 var start = 0
@@ -303,6 +330,7 @@ class MainActivity : Activity() {
                         .putString("widget_desc", description(current.optInt("weather_code")))
                         .putString("widget_icon", icon(current.optInt("weather_code"), current.optInt("is_day", 1) == 1))
                         .putString("widget_updated", current.optString("time").substringAfter('T', ""))
+                        .putString("widget_weekly", weeklyWidget.toString())
                         .apply()
                     sendBroadcast(android.content.Intent(this, WeatherWidgetProvider::class.java).apply {
                         action = android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE
