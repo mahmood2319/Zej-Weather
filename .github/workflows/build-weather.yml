@@ -1,5 +1,5 @@
 name: Build Zej Weather APK
-# Rebuild after satellite WebView rendering fix
+# Rebuild after colorful custom lock-screen weather card
 
 on:
   workflow_dispatch:
@@ -46,7 +46,9 @@ jobs:
           mkdir -p appsrc/app/src/main/res/layout appsrc/app/src/main/res/drawable appsrc/app/src/main/res/xml
           cp app/src/main/res/layout/widget_weather.xml appsrc/app/src/main/res/layout/widget_weather.xml
           cp app/src/main/res/layout/widget_weekly_weather.xml appsrc/app/src/main/res/layout/widget_weekly_weather.xml
+          cp app/src/main/res/layout/lock_card_weather.xml appsrc/app/src/main/res/layout/lock_card_weather.xml
           cp app/src/main/res/drawable/widget_background.xml appsrc/app/src/main/res/drawable/widget_background.xml
+          cp app/src/main/res/drawable/lock_weather_background.xml appsrc/app/src/main/res/drawable/lock_weather_background.xml
           cp app/src/main/res/xml/widget_weather_info.xml appsrc/app/src/main/res/xml/widget_weather_info.xml
           cp app/src/main/res/xml/widget_weekly_weather_info.xml appsrc/app/src/main/res/xml/widget_weekly_weather_info.xml
           python3 - <<'PY'
@@ -57,9 +59,10 @@ jobs:
               raise SystemExit("AndroidManifest.xml not found")
           path = manifests[0]
           ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
-          # Register morning briefing and boot/time-change rescheduling receivers.
           tree = ET.parse(path)
           app = tree.getroot().find("application")
+          if app is None:
+              raise SystemExit("Manifest application element not found")
           for old in list(app.findall("activity")):
               if old.get("{http://schemas.android.com/apk/res/android}name") == ".SatelliteActivity":
                   app.remove(old)
@@ -68,42 +71,37 @@ jobs:
               "{http://schemas.android.com/apk/res/android}exported": "false",
               "{http://schemas.android.com/apk/res/android}label": "تصاویر ماهواره‌ای زیج"
           })
-          if app is None:
-              raise SystemExit("Manifest application element not found")
           a = "{http://schemas.android.com/apk/res/android}"
-          # Notification permission and reboot rescheduling.
           root = tree.getroot()
-          if not any(p.get("{http://schemas.android.com/apk/res/android}name") == "android.permission.POST_NOTIFICATIONS" for p in root.findall("uses-permission")):
-              root.insert(0, ET.Element("uses-permission", {"{http://schemas.android.com/apk/res/android}name":"android.permission.POST_NOTIFICATIONS"}))
-          if not any(p.get("{http://schemas.android.com/apk/res/android}name") == "android.permission.RECEIVE_BOOT_COMPLETED" for p in root.findall("uses-permission")):
-              root.insert(0, ET.Element("uses-permission", {"{http://schemas.android.com/apk/res/android}name":"android.permission.RECEIVE_BOOT_COMPLETED"}))
+          for permission in ["android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"]:
+              if not any(p.get(a + "name") == permission for p in root.findall("uses-permission")):
+                  root.insert(0, ET.Element("uses-permission", {a + "name": permission}))
           for cls, actions, exported in [
               (".MorningBriefingReceiver", [], "false"),
               (".WeatherLockCardReceiver", [], "false"),
               (".MorningBriefingBootReceiver", ["android.intent.action.BOOT_COMPLETED","android.intent.action.MY_PACKAGE_REPLACED","android.intent.action.TIME_SET","android.intent.action.TIMEZONE_CHANGED"], "true")
           ]:
               for old in list(app.findall("receiver")):
-                  if old.get("{http://schemas.android.com/apk/res/android}name") == cls: app.remove(old)
-              rec = ET.SubElement(app, "receiver", {"{http://schemas.android.com/apk/res/android}name":cls,"{http://schemas.android.com/apk/res/android}exported":exported})
+                  if old.get(a + "name") == cls:
+                      app.remove(old)
+              rec = ET.SubElement(app, "receiver", {a + "name":cls, a + "exported":exported})
               if actions:
                   f = ET.SubElement(rec, "intent-filter")
-                  for action in actions: ET.SubElement(f, "action", {"{http://schemas.android.com/apk/res/android}name":action})
+                  for action in actions:
+                      ET.SubElement(f, "action", {a + "name":action})
           for old in list(app.findall("receiver")):
-              if old.get(a + "name") == ".WeatherWidgetProvider":
+              if old.get(a + "name") in [".WeatherWidgetProvider", ".WeeklyWeatherWidgetProvider"]:
                   app.remove(old)
           receiver = ET.SubElement(app, "receiver", {a+"name":".WeatherWidgetProvider", a+"exported":"true", a+"label":"ویجت هواشناسی زیج"})
           filt = ET.SubElement(receiver, "intent-filter")
           ET.SubElement(filt, "action", {a+"name":"android.appwidget.action.APPWIDGET_UPDATE"})
           ET.SubElement(receiver, "meta-data", {a+"name":"android.appwidget.provider", a+"resource":"@xml/widget_weather_info"})
-          for old in list(app.findall("receiver")):
-              if old.get(a + "name") == ".WeeklyWeatherWidgetProvider":
-                  app.remove(old)
           weekly = ET.SubElement(app, "receiver", {a+"name":".WeeklyWeatherWidgetProvider", a+"exported":"true", a+"label":"پیش‌بینی هفتگی زیج"})
           weekly_filter = ET.SubElement(weekly, "intent-filter")
           ET.SubElement(weekly_filter, "action", {a+"name":"android.appwidget.action.APPWIDGET_UPDATE"})
           ET.SubElement(weekly, "meta-data", {a+"name":"android.appwidget.provider", a+"resource":"@xml/widget_weekly_weather_info"})
           tree.write(path, encoding="utf-8", xml_declaration=True)
-          print("Weather widget registered:", path)
+          print("Weather widgets and notification receivers registered:", path)
           PY
           mkdir -p appsrc/app/src/main/res/values
           cat > appsrc/app/src/main/res/values/strings.xml <<'EOF'
