@@ -4,6 +4,7 @@ import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -49,9 +50,18 @@ class SatelliteActivity : Activity() {
             settings.domStorageEnabled = true
             settings.loadsImagesAutomatically = true
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest, error: android.webkit.WebResourceError) {
+                    super.onReceivedError(view, request, error)
+                    if (request.isForMainFrame) {
+                        view.loadDataWithBaseURL(null, "<html><body style='font-family:sans-serif;background:#eef5fa;color:#234;text-align:center;padding:32px;'><h3>بارگذاری صفحه ماهواره انجام نشد</h3><p>اتصال اینترنت را بررسی کن و دوباره وارد شو.</p></body></html>", "text/html", "UTF-8", null)
+                    }
+                }
+            }
             webChromeClient = WebChromeClient()
             setBackgroundColor(Color.rgb(224, 235, 242))
+            // بعض گوشی‌ها در WebView با شتاب‌دهی سخت‌افزاری صفحه سیاه نشان می‌دهند.
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         }
         root.addView(map, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -89,20 +99,20 @@ class SatelliteActivity : Activity() {
 <html lang="fa" dir="rtl">
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
-html,body,#map{height:100%;width:100%;margin:0;background:#dceaf2}
+html,body,#map{height:100%;width:100%;min-height:320px;margin:0;background:#dceaf2} body{overflow:hidden}
 .leaflet-control-attribution{font-size:9px!important}
 .leaflet-control-zoom a{color:#184367!important}
 .note{font-family:sans-serif;background:#fff;padding:7px 10px;border-radius:10px;box-shadow:0 2px 8px #0002;font-size:12px;color:#234}
 </style>
 </head>
 <body>
-<div id="map"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<div id="map"><div class="note">در حال دریافت نقشه و تصاویر ماهواره‌ای…</div></div>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 (function(){
- if(!window.L){document.getElementById('map').innerHTML='<div class="note">بارگذاری نقشه ممکن نشد؛ اتصال اینترنت را بررسی کن.</div>';return;}
+ if(!window.L){document.getElementById('map').innerHTML='<div class="note">نقشه بارگذاری نشد. اینترنت را بررسی کن و دوباره تلاش کن.</div>';return;}
  var map=L.map('map',{zoomControl:true,worldCopyJump:true}).setView([20,0],2);
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
    maxZoom:9, attribution:'© OpenStreetMap'
