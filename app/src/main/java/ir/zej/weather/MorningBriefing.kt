@@ -8,7 +8,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import androidx.core.app.NotificationCompat
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -84,11 +83,12 @@ class MorningBriefingReceiver : BroadcastReceiver() {
                     manager.createNotificationChannel(NotificationChannel("zej_morning", "گزارش صبحگاهی زیج", NotificationManager.IMPORTANCE_DEFAULT))
                 }
                 val open = PendingIntent.getActivity(context, 531, Intent(context, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
-                val notification = NotificationCompat.Builder(context, "zej_morning")
+                val builder = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(context, "zej_morning") else android.app.Notification.Builder(context)
+                val notification = builder
                     .setSmallIcon(context.applicationInfo.icon)
                     .setContentTitle("زیج | قبل از خروج از خانه")
                     .setContentText(summary)
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(summary))
+                    .setStyle(android.app.Notification.BigTextStyle().bigText(summary))
                     .setContentIntent(open)
                     .setAutoCancel(true)
                     .build()
