@@ -58,7 +58,7 @@ object WeatherLockCard {
             val channel = NotificationChannel(
                 CHANNEL_ID, "کارت هواشناسی صفحه قفل", NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "نمایش آرام وضعیت فعلی هوا روی صفحه قفل"
+                this.description = "نمایش آرام وضعیت فعلی هوا روی صفحه قفل"
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 setShowBadge(false)
             }
