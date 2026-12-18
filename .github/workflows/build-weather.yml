@@ -41,6 +41,7 @@ jobs:
           cp app/src/main/java/ir/zej/weather/SatelliteActivity.kt appsrc/app/src/main/java/ir/zej/weather/SatelliteActivity.kt
           cp app/src/main/java/ir/zej/weather/WeatherWidgetProvider.kt appsrc/app/src/main/java/ir/zej/weather/WeatherWidgetProvider.kt
           cp app/src/main/java/ir/zej/weather/WeeklyWeatherWidgetProvider.kt appsrc/app/src/main/java/ir/zej/weather/WeeklyWeatherWidgetProvider.kt
+          cp app/src/main/java/ir/zej/weather/MorningBriefing.kt appsrc/app/src/main/java/ir/zej/weather/MorningBriefing.kt
           mkdir -p appsrc/app/src/main/res/layout appsrc/app/src/main/res/drawable appsrc/app/src/main/res/xml
           cp app/src/main/res/layout/widget_weather.xml appsrc/app/src/main/res/layout/widget_weather.xml
           cp app/src/main/res/layout/widget_weekly_weather.xml appsrc/app/src/main/res/layout/widget_weekly_weather.xml
@@ -55,7 +56,8 @@ jobs:
               raise SystemExit("AndroidManifest.xml not found")
           path = manifests[0]
           ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
-          tree = ET.parse(path)
+          # Register morning briefing and boot/time-change rescheduling receivers.
+                    tree = ET.parse(path)
           app = tree.getroot().find("application")
           for old in list(app.findall("activity")):
               if old.get("{http://schemas.android.com/apk/res/android}name") == ".SatelliteActivity":
@@ -68,6 +70,22 @@ jobs:
           if app is None:
               raise SystemExit("Manifest application element not found")
           a = "{http://schemas.android.com/apk/res/android}"
+          # Notification permission and reboot rescheduling.
+          root = tree.getroot()
+          if not any(p.get("{http://schemas.android.com/apk/res/android}name") == "android.permission.POST_NOTIFICATIONS" for p in root.findall("uses-permission")):
+              root.insert(0, ET.Element("uses-permission", {"{http://schemas.android.com/apk/res/android}name":"android.permission.POST_NOTIFICATIONS"}))
+          if not any(p.get("{http://schemas.android.com/apk/res/android}name") == "android.permission.RECEIVE_BOOT_COMPLETED" for p in root.findall("uses-permission")):
+              root.insert(0, ET.Element("uses-permission", {"{http://schemas.android.com/apk/res/android}name":"android.permission.RECEIVE_BOOT_COMPLETED"}))
+          for cls, actions, exported in [
+              (".MorningBriefingReceiver", [], "false"),
+              (".MorningBriefingBootReceiver", ["android.intent.action.BOOT_COMPLETED","android.intent.action.MY_PACKAGE_REPLACED","android.intent.action.TIME_SET","android.intent.action.TIMEZONE_CHANGED"], "true")
+          ]:
+              for old in list(app.findall("receiver")):
+                  if old.get("{http://schemas.android.com/apk/res/android}name") == cls: app.remove(old)
+              rec = ET.SubElement(app, "receiver", {"{http://schemas.android.com/apk/res/android}name":cls,"{http://schemas.android.com/apk/res/android}exported":exported})
+              if actions:
+                  f = ET.SubElement(rec, "intent-filter")
+                  for action in actions: ET.SubElement(f, "action", {"{http://schemas.android.com/apk/res/android}name":action})
           for old in list(app.findall("receiver")):
               if old.get(a + "name") == ".WeatherWidgetProvider":
                   app.remove(old)
