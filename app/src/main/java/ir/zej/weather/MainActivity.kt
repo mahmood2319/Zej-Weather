@@ -57,6 +57,10 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(24, 67, 103)
 
         buildUi()
+        MorningBriefingScheduler.schedule(this)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 530)
+        }
         val prefs = getSharedPreferences("zej_weather", MODE_PRIVATE)
         selectedCityName = prefs.getString("city", "تهران") ?: "تهران"
         selectedCountryName = prefs.getString("country", "ایران") ?: "ایران"
