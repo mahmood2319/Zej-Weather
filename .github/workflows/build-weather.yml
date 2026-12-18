@@ -57,7 +57,7 @@ jobs:
           path = manifests[0]
           ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
           # Register morning briefing and boot/time-change rescheduling receivers.
-                    tree = ET.parse(path)
+          tree = ET.parse(path)
           app = tree.getroot().find("application")
           for old in list(app.findall("activity")):
               if old.get("{http://schemas.android.com/apk/res/android}name") == ".SatelliteActivity":
