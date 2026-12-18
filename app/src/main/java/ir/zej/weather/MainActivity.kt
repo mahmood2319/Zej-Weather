@@ -118,6 +118,18 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(6) })
         root.addView(actions, lp(-1, -2, 8))
 
+        root.addView(Button(this).apply {
+            text = "🛰️  مشاهده تصاویر ماهواره‌ای"
+            isAllCaps = false
+            textSize = 15f
+            typeface = Typeface.create(persianFont, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = rounded(sky, 18)
+            setOnClickListener {
+                startActivity(android.content.Intent(this@MainActivity, SatelliteActivity::class.java))
+            }
+        }, lp(-1, 54, 10))
+
         status = label("در حال دریافت اطلاعات…", 13, muted, false, Gravity.CENTER)
         root.addView(status, lp(-1, -2, 10))
 
