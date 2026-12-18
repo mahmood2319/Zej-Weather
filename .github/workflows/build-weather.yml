@@ -37,6 +37,7 @@ jobs:
           cp app/build.gradle appsrc/app/build.gradle
           mkdir -p appsrc/app/src/main/java/ir/zej/weather
           cp app/src/main/java/ir/zej/weather/MainActivity.kt appsrc/app/src/main/java/ir/zej/weather/MainActivity.kt
+          cp app/src/main/java/ir/zej/weather/SatelliteActivity.kt appsrc/app/src/main/java/ir/zej/weather/SatelliteActivity.kt
           cp app/src/main/java/ir/zej/weather/WeatherWidgetProvider.kt appsrc/app/src/main/java/ir/zej/weather/WeatherWidgetProvider.kt
           mkdir -p appsrc/app/src/main/res/layout appsrc/app/src/main/res/drawable appsrc/app/src/main/res/xml
           cp app/src/main/res/layout/widget_weather.xml appsrc/app/src/main/res/layout/widget_weather.xml
@@ -52,6 +53,14 @@ jobs:
           ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
           tree = ET.parse(path)
           app = tree.getroot().find("application")
+          for old in list(app.findall("activity")):
+              if old.get("{http://schemas.android.com/apk/res/android}name") == ".SatelliteActivity":
+                  app.remove(old)
+          ET.SubElement(app, "activity", {
+              "{http://schemas.android.com/apk/res/android}name": ".SatelliteActivity",
+              "{http://schemas.android.com/apk/res/android}exported": "false",
+              "{http://schemas.android.com/apk/res/android}label": "تصاویر ماهواره‌ای زیج"
+          })
           if app is None:
               raise SystemExit("Manifest application element not found")
           a = "{http://schemas.android.com/apk/res/android}"
