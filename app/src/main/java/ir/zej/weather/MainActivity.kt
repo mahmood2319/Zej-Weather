@@ -335,6 +335,9 @@ class MainActivity : Activity() {
                     sendBroadcast(android.content.Intent(this, WeatherWidgetProvider::class.java).apply {
                         action = android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE
                     })
+                    sendBroadcast(android.content.Intent(this, WeeklyWeatherWidgetProvider::class.java).apply {
+                        action = android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    })
                     showWeather(name, country, c, h, d, start, air?.optJSONObject("current"))
                     status.text = "اطلاعات به‌روز از Open-Meteo"
                 }
