@@ -36,11 +36,26 @@ class MainActivity : Activity() {
     private var selectedLatitude = 35.6892
     private var selectedLongitude = 51.3890
 
-    private val ink = Color.rgb(27, 49, 72)
-    private val muted = Color.rgb(104, 126, 145)
-    private val orange = Color.rgb(226, 157, 65)
-    private val cream = Color.rgb(241, 247, 251)
-    private val sky = Color.rgb(37, 112, 163)
+    private data class ThemePalette(
+        val id: String, val title: String, val background: Int, val ink: Int,
+        val muted: Int, val accent: Int, val cream: Int, val sky: Int,
+        val heroStart: Int, val heroMid: Int, val heroEnd: Int
+    )
+
+    private val themes = listOf(
+        ThemePalette("sky", "آسمان آبی", Color.rgb(241,247,251), Color.rgb(27,49,72), Color.rgb(104,126,145), Color.rgb(226,157,65), Color.rgb(241,247,251), Color.rgb(37,112,163), Color.rgb(42,133,184), Color.rgb(39,103,155), Color.rgb(29,73,119)),
+        ThemePalette("sunset", "غروب طلایی", Color.rgb(255,247,239), Color.rgb(79,48,42), Color.rgb(139,105,91), Color.rgb(222,119,72), Color.rgb(255,239,222), Color.rgb(176,91,61), Color.rgb(235,151,91), Color.rgb(190,91,69), Color.rgb(112,57,66)),
+        ThemePalette("night", "شب کهکشانی", Color.rgb(20,27,48), Color.rgb(239,243,255), Color.rgb(177,190,218), Color.rgb(157,133,255), Color.rgb(39,48,75), Color.rgb(126,148,230), Color.rgb(76,75,150), Color.rgb(49,58,112), Color.rgb(27,37,77)),
+        ThemePalette("nature", "طبیعت سبز", Color.rgb(239,248,241), Color.rgb(35,67,53), Color.rgb(103,132,112), Color.rgb(61,145,105), Color.rgb(226,241,229), Color.rgb(49,123,91), Color.rgb(71,158,123), Color.rgb(42,119,103), Color.rgb(28,78,79)),
+        ThemePalette("winter", "زمستان برفی", Color.rgb(240,248,253), Color.rgb(35,61,83), Color.rgb(105,132,154), Color.rgb(66,157,205), Color.rgb(224,241,250), Color.rgb(45,126,173), Color.rgb(113,190,224), Color.rgb(67,143,190), Color.rgb(43,91,143)),
+        ThemePalette("four_seasons", "چهار فصل", Color.rgb(248,245,251), Color.rgb(61,51,78), Color.rgb(125,112,143), Color.rgb(153,112,190), Color.rgb(239,231,247), Color.rgb(115,100,167), Color.rgb(133,157,196), Color.rgb(112,123,174), Color.rgb(82,83,139))
+    )
+    private lateinit var palette: ThemePalette
+    private val ink: Int get() = palette.ink
+    private val muted: Int get() = palette.muted
+    private val orange: Int get() = palette.accent
+    private val cream: Int get() = palette.cream
+    private val sky: Int get() = palette.sky
 
     private val persianFont: Typeface by lazy {
         try {
@@ -53,8 +68,11 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = Color.rgb(24, 67, 103)
-        window.navigationBarColor = Color.rgb(24, 67, 103)
+        val prefs = getSharedPreferences("zej_weather", MODE_PRIVATE)
+        val themeId = prefs.getString("weather_theme", "sky") ?: "sky"
+        palette = themes.firstOrNull { it.id == themeId } ?: themes.first()
+        window.statusBarColor = palette.heroEnd
+        window.navigationBarColor = palette.heroEnd
 
         buildUi()
         MorningBriefingScheduler.schedule(this)
@@ -62,7 +80,6 @@ class MainActivity : Activity() {
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 530)
         }
-        val prefs = getSharedPreferences("zej_weather", MODE_PRIVATE)
         selectedCityName = prefs.getString("city", "تهران") ?: "تهران"
         selectedCountryName = prefs.getString("country", "ایران") ?: "ایران"
         selectedLatitude = java.lang.Double.longBitsToDouble(prefs.getLong("latitude", java.lang.Double.doubleToRawLongBits(35.6892)))
@@ -120,6 +137,24 @@ class MainActivity : Activity() {
             background = rounded(Color.WHITE, 20)
         })
         root.addView(brand, lp(-1, -2, 0, 8))
+
+        val themeTile = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(13), dp(10), dp(13), dp(10))
+            background = rounded(palette.cream, 16)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showThemePicker() }
+        }
+        themeTile.addView(label("🎨", 22, ink, false, Gravity.CENTER), LinearLayout.LayoutParams(dp(42), dp(42)))
+        val themeText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        themeText.addView(label("انتخاب تم برنامه", 13, ink, true, Gravity.RIGHT))
+        themeText.addView(label("تم فعلی: ${palette.title}  •  برای تغییر لمس کن", 10, muted, false, Gravity.RIGHT))
+        themeTile.addView(themeText, LinearLayout.LayoutParams(0, -2, 1f))
+        themeTile.addView(label("‹", 24, sky, true, Gravity.CENTER))
+        root.addView(themeTile, lp(-1, -2, 0, 10))
 
         // Search panel.
         val searchCard = LinearLayout(this).apply {
@@ -294,6 +329,22 @@ class MainActivity : Activity() {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
         root.addView(content, lp(-1, -2, 0, 8))
+    }
+
+    private fun showThemePicker() {
+        val current = themes.indexOfFirst { it.id == palette.id }.coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("پوسته و رنگ‌بندی زیج")
+            .setSingleChoiceItems(themes.map { it.title }.toTypedArray(), current) { dialog, which ->
+                val selected = themes[which]
+                getSharedPreferences("zej_weather", MODE_PRIVATE).edit()
+                    .putString("weather_theme", selected.id)
+                    .apply()
+                dialog.dismiss()
+                recreate()
+            }
+            .setNegativeButton("بستن", null)
+            .show()
     }
 
     private fun showOnboarding(startPage: Int = 0) {
@@ -546,11 +597,7 @@ class MainActivity : Activity() {
 
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    Color.rgb(42, 133, 184),
-                    Color.rgb(39, 103, 155),
-                    Color.rgb(29, 73, 119)
-                )
+                intArrayOf(palette.heroStart, palette.heroMid, palette.heroEnd)
             ).apply {
                 cornerRadius = dp(28).toFloat()
             }
