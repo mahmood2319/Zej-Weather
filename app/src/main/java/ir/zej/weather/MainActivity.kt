@@ -38,19 +38,20 @@ class MainActivity : Activity() {
 
     private data class ThemePalette(
         val id: String, val title: String, val background: Int, val ink: Int,
-        val muted: Int, val accent: Int, val cream: Int, val sky: Int,
+        val muted: Int, val accent: Int, val cream: Int, val surface: Int, val sky: Int,
         val heroStart: Int, val heroMid: Int, val heroEnd: Int
     )
 
     private val themes = listOf(
-        ThemePalette("sky", "آسمان آبی", Color.rgb(241,247,251), Color.rgb(27,49,72), Color.rgb(104,126,145), Color.rgb(226,157,65), Color.rgb(241,247,251), Color.rgb(37,112,163), Color.rgb(42,133,184), Color.rgb(39,103,155), Color.rgb(29,73,119)),
-        ThemePalette("sunset", "غروب طلایی", Color.rgb(255,247,239), Color.rgb(79,48,42), Color.rgb(139,105,91), Color.rgb(222,119,72), Color.rgb(255,239,222), Color.rgb(176,91,61), Color.rgb(235,151,91), Color.rgb(190,91,69), Color.rgb(112,57,66)),
-        ThemePalette("night", "شب کهکشانی", Color.rgb(20,27,48), Color.rgb(239,243,255), Color.rgb(177,190,218), Color.rgb(157,133,255), Color.rgb(39,48,75), Color.rgb(126,148,230), Color.rgb(76,75,150), Color.rgb(49,58,112), Color.rgb(27,37,77)),
-        ThemePalette("nature", "طبیعت سبز", Color.rgb(239,248,241), Color.rgb(35,67,53), Color.rgb(103,132,112), Color.rgb(61,145,105), Color.rgb(226,241,229), Color.rgb(49,123,91), Color.rgb(71,158,123), Color.rgb(42,119,103), Color.rgb(28,78,79)),
-        ThemePalette("winter", "زمستان برفی", Color.rgb(240,248,253), Color.rgb(35,61,83), Color.rgb(105,132,154), Color.rgb(66,157,205), Color.rgb(224,241,250), Color.rgb(45,126,173), Color.rgb(113,190,224), Color.rgb(67,143,190), Color.rgb(43,91,143)),
-        ThemePalette("four_seasons", "چهار فصل", Color.rgb(248,245,251), Color.rgb(61,51,78), Color.rgb(125,112,143), Color.rgb(153,112,190), Color.rgb(239,231,247), Color.rgb(115,100,167), Color.rgb(133,157,196), Color.rgb(112,123,174), Color.rgb(82,83,139))
+        ThemePalette("sky", "آسمان آبی", Color.rgb(241,247,251), Color.rgb(27,49,72), Color.rgb(104,126,145), Color.rgb(226,157,65), Color.rgb(241,247,251), Color.WHITE, Color.rgb(37,112,163), Color.rgb(42,133,184), Color.rgb(39,103,155), Color.rgb(29,73,119)),
+        ThemePalette("sunset", "غروب طلایی", Color.rgb(255,247,239), Color.rgb(79,48,42), Color.rgb(139,105,91), Color.rgb(222,119,72), Color.rgb(255,239,222), Color.WHITE, Color.rgb(176,91,61), Color.rgb(235,151,91), Color.rgb(190,91,69), Color.rgb(112,57,66)),
+        ThemePalette("night", "شب کهکشانی", Color.rgb(20,27,48), Color.rgb(239,243,255), Color.rgb(177,190,218), Color.rgb(157,133,255), Color.rgb(39,48,75), Color.rgb(48,58,87), Color.rgb(126,148,230), Color.rgb(76,75,150), Color.rgb(49,58,112), Color.rgb(27,37,77)),
+        ThemePalette("nature", "طبیعت سبز", Color.rgb(239,248,241), Color.rgb(35,67,53), Color.rgb(103,132,112), Color.rgb(61,145,105), Color.rgb(226,241,229), Color.WHITE, Color.rgb(49,123,91), Color.rgb(71,158,123), Color.rgb(42,119,103), Color.rgb(28,78,79)),
+        ThemePalette("winter", "زمستان برفی", Color.rgb(240,248,253), Color.rgb(35,61,83), Color.rgb(105,132,154), Color.rgb(66,157,205), Color.rgb(224,241,250), Color.WHITE, Color.rgb(45,126,173), Color.rgb(113,190,224), Color.rgb(67,143,190), Color.rgb(43,91,143)),
+        ThemePalette("four_seasons", "چهار فصل", Color.rgb(248,245,251), Color.rgb(61,51,78), Color.rgb(125,112,143), Color.rgb(153,112,190), Color.rgb(239,231,247), Color.WHITE, Color.rgb(115,100,167), Color.rgb(133,157,196), Color.rgb(112,123,174), Color.rgb(82,83,139))
     )
     private lateinit var palette: ThemePalette
+    private val surface: Int get() = palette.surface
     private val ink: Int get() = palette.ink
     private val muted: Int get() = palette.muted
     private val orange: Int get() = palette.accent
@@ -134,7 +135,7 @@ class MainActivity : Activity() {
             setTextColor(muted)
             gravity = Gravity.CENTER
             setPadding(dp(9), dp(7), dp(9), dp(7))
-            background = rounded(Color.WHITE, 20)
+            background = rounded(surface, 20)
         })
         root.addView(brand, lp(-1, -2, 0, 8))
 
@@ -913,7 +914,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(5, 14, 5, 14)
-            background = rounded(Color.rgb(255, 255, 255), 18)
+            background = rounded(surface, 18)
 
             addView(label(emoji, 22, ink, false, Gravity.CENTER))
             addView(label(value, 15, ink, true, Gravity.CENTER))
