@@ -8,6 +8,18 @@
     android:padding="16dp"
     android:background="@drawable/widget_background">
 
+    <TextClock
+        android:id="@+id/widget_clock"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:format12Hour="HH:mm"
+        android:format24Hour="HH:mm"
+        android:textColor="#173B59"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:gravity="end"
+        android:fontFamily="sans" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
