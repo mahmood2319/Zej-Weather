@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private lateinit var cityInput: EditText
     private lateinit var status: TextView
     private lateinit var content: LinearLayout
+    private lateinit var favoritesContainer: LinearLayout
     private var selectedCityName = "تهران"
     private var selectedCountryName = "ایران"
     private var selectedLatitude = 35.6892
@@ -61,6 +62,8 @@ class MainActivity : Activity() {
         selectedCountryName = prefs.getString("country", "ایران") ?: "ایران"
         selectedLatitude = java.lang.Double.longBitsToDouble(prefs.getLong("latitude", java.lang.Double.doubleToRawLongBits(35.6892)))
         selectedLongitude = java.lang.Double.longBitsToDouble(prefs.getLong("longitude", java.lang.Double.doubleToRawLongBits(51.3890)))
+        ensureInitialFavorite()
+        renderFavorites()
         loadWeatherAt(selectedCityName, selectedCountryName, selectedLatitude, selectedLongitude)
     }
 
@@ -117,7 +120,16 @@ class MainActivity : Activity() {
             setOnClickListener { loadWeatherAt(selectedCityName, selectedCountryName, selectedLatitude, selectedLongitude) }
         }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(6) })
         root.addView(actions, lp(-1, -2, 8))
-
+        val favoriteHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        favoriteHeader.addView(label("شهرهای من", 17, ink, true, Gravity.RIGHT), LinearLayout.LayoutParams(0, -2, 1f))
+        favoriteHeader.addView(Button(this).apply {
+            text = "＋ ذخیره شهر فعلی"; isAllCaps = false; textSize = 12f; typeface = persianFont
+            setTextColor(Color.WHITE); background = rounded(orange, 14)
+            setOnClickListener { addCurrentFavorite() }
+        }, lp(-2, 42))
+        root.addView(favoriteHeader, lp(-1, -2, 14, 4))
+        favoritesContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(favoritesContainer) }, lp(-1, -2, 2, 8))
         root.addView(Button(this).apply {
             text = "🛰️  مشاهده تصاویر ماهواره‌ای"
             isAllCaps = false
@@ -138,6 +150,59 @@ class MainActivity : Activity() {
         }
 
         root.addView(content, lp(-1, -2, 8))
+    }
+
+
+    private fun favoriteArray(): org.json.JSONArray {
+        val raw = getSharedPreferences("zej_weather", MODE_PRIVATE).getString("favorite_cities", "[]") ?: "[]"
+        return try { org.json.JSONArray(raw) } catch (_: Exception) { org.json.JSONArray() }
+    }
+    private fun ensureInitialFavorite() {
+        val prefs = getSharedPreferences("zej_weather", MODE_PRIVATE)
+        val arr = favoriteArray()
+        if (arr.length()==0) {
+            arr.put(JSONObject().put("name",selectedCityName).put("country",selectedCountryName).put("lat",selectedLatitude).put("lon",selectedLongitude))
+            prefs.edit().putString("favorite_cities",arr.toString()).apply()
+        }
+    }
+    private fun saveFavoriteArray(arr: org.json.JSONArray) {
+        getSharedPreferences("zej_weather", MODE_PRIVATE).edit().putString("favorite_cities",arr.toString()).apply()
+        renderFavorites()
+    }
+    private fun addCurrentFavorite() {
+        val arr=favoriteArray()
+        for(i in 0 until arr.length()) {
+            val item=arr.optJSONObject(i) ?: continue
+            if(kotlin.math.abs(item.optDouble("lat")-selectedLatitude)<0.0001 && kotlin.math.abs(item.optDouble("lon")-selectedLongitude)<0.0001) {
+                Toast.makeText(this,"این شهر قبلاً ذخیره شده است.",Toast.LENGTH_SHORT).show(); return
+            }
+        }
+        arr.put(JSONObject().put("name",selectedCityName).put("country",selectedCountryName).put("lat",selectedLatitude).put("lon",selectedLongitude))
+        saveFavoriteArray(arr)
+        Toast.makeText(this,"شهر به فهرست شهرهای من اضافه شد.",Toast.LENGTH_SHORT).show()
+    }
+    private fun renderFavorites() {
+        if(!::favoritesContainer.isInitialized)return
+        favoritesContainer.removeAllViews()
+        val arr=favoriteArray()
+        if(arr.length()==0){favoritesContainer.addView(label("هنوز شهری ذخیره نکرده‌ای؛ پس از جست‌وجو «ذخیره شهر فعلی» را بزن.",12,muted,false,Gravity.CENTER));return}
+        for(i in 0 until arr.length()) {
+            val item=arr.optJSONObject(i) ?: continue
+            val name=item.optString("name","شهر"); val country=item.optString("country","")
+            val selected=kotlin.math.abs(item.optDouble("lat")-selectedLatitude)<0.0001 && kotlin.math.abs(item.optDouble("lon")-selectedLongitude)<0.0001
+            val chip=TextView(this).apply {
+                text=(if(selected)"● " else "○ ")+name; textSize=13f; typeface=persianFont; gravity=Gravity.CENTER
+                setTextColor(if(selected)Color.WHITE else ink); setPadding(dp(15),dp(10),dp(15),dp(10))
+                background=rounded(if(selected)sky else Color.WHITE,18)
+                setOnClickListener { loadWeatherAt(name,country,item.optDouble("lat"),item.optDouble("lon")); cityInput.setText(name) }
+                setOnLongClickListener {
+                    AlertDialog.Builder(this@MainActivity).setTitle("حذف شهر").setMessage("«$name» از شهرهای ذخیره‌شده حذف شود؟")
+                        .setPositiveButton("حذف"){_,_->val updated=org.json.JSONArray();for(j in 0 until arr.length())if(j!=i)updated.put(arr.get(j));saveFavoriteArray(updated)}
+                        .setNegativeButton("لغو",null).show();true
+                }
+            }
+            favoritesContainer.addView(chip,LinearLayout.LayoutParams(-2,-2).apply{rightMargin=dp(7)})
+        }
     }
 
     private fun searchCity(query: String) {
@@ -196,6 +261,7 @@ class MainActivity : Activity() {
         selectedCountryName = country
         selectedLatitude = latitude
         selectedLongitude = longitude
+        renderFavorites()
         getSharedPreferences("zej_weather", MODE_PRIVATE).edit()
             .putString("city", name).putString("country", country)
             .putLong("latitude", java.lang.Double.doubleToRawLongBits(latitude))
@@ -409,6 +475,26 @@ class MainActivity : Activity() {
         adviceCard.addView(label(advice, 13, ink, false, Gravity.RIGHT))
         content.addView(adviceCard, lp(-1, -2, 10))
 
+
+        val alerts = ArrayList<String>()
+        val dailyDates=d.optJSONArray("time"); val dailyHigh=d.optJSONArray("temperature_2m_max")
+        val dailyLow=d.optJSONArray("temperature_2m_min"); val dailyRain=d.optJSONArray("precipitation_probability_max")
+        if(dailyDates!=null && dailyHigh!=null && dailyLow!=null && dailyRain!=null) {
+            for(i in 0 until minOf(dailyDates.length(),3)) {
+                val dateLabel=if(i==0)"امروز" else jalaliDate(dailyDates.optString(i))
+                if(dailyRain.optInt(i)>=60)alerts.add("🌧️ $dateLabel: احتمال بارش ${dailyRain.optInt(i)}٪")
+                if(dailyLow.optDouble(i)<=0.0)alerts.add("❄️ $dateLabel: احتمال یخبندان؛ کمینه ${dailyLow.optDouble(i).toInt()}°")
+                if(dailyHigh.optDouble(i)>=35.0)alerts.add("🔥 $dateLabel: گرمای شدید؛ بیشینه ${dailyHigh.optDouble(i).toInt()}°")
+            }
+        }
+        if(c.optDouble("wind_gusts_10m")>=50.0)alerts.add("💨 تندباد شدید در حال حاضر؛ مراقب فضای باز باش.")
+        if(code>=95)alerts.add("⛈️ رعدوبرق پیش‌بینی‌شده؛ از فضای باز و نقاط مرتفع دوری کن.")
+        if(alerts.isNotEmpty()) {
+            val alertCard=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(15,12,15,12);background=rounded(Color.rgb(255,239,232),18) }
+            alertCard.addView(label("هشدارهای هوشمند زیج",16,Color.rgb(153,66,42),true,Gravity.RIGHT))
+            alerts.distinct().forEach { alertCard.addView(label("• $it",12,ink,false,Gravity.RIGHT)) }
+            content.addView(alertCard,lp(-1,-2,10))
+        }
 
         content.addView(
             label("پیش‌بینی روزانه؛ برای دیدن ساعت‌ها یک روز را انتخاب کن", 17, ink, true, Gravity.RIGHT),
