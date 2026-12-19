@@ -45,7 +45,7 @@ object WeatherLockCardScheduler {
 }
 
 object WeatherLockCard {
-    private const val CHANNEL_ID = "zej_lock_weather"
+    private const val CHANNEL_ID = "zej_lock_weather_v2"
     private const val NOTIFICATION_ID = 541
 
     fun publish(
@@ -57,11 +57,14 @@ object WeatherLockCard {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel(
-                CHANNEL_ID, "کارت هواشناسی صفحه قفل", NotificationManager.IMPORTANCE_LOW
+                CHANNEL_ID, "کارت هواشناسی صفحه قفل", NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 this.description = "نمایش کارت رنگی وضعیت هوا روی صفحه قفل"
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
+                enableLights(false)
             }
             manager.createNotificationChannel(channel)
         }
@@ -94,6 +97,7 @@ object WeatherLockCard {
             .setCustomBigContentView(compact)
             .setContentIntent(open)
             .setCategory(android.app.Notification.CATEGORY_STATUS)
+            .setPriority(android.app.Notification.PRIORITY_DEFAULT)
             .setVisibility(android.app.Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
