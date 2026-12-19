@@ -498,7 +498,7 @@ class MainActivity : Activity() {
                 val url =
                     "https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude" +
                     "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure" +
-                    "&hourly=temperature_2m,precipitation_probability,weather_code,uv_index" +
+                    "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,uv_index" +
                     "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
                     "&forecast_days=7&timezone=auto"
 
@@ -835,7 +835,7 @@ class MainActivity : Activity() {
                 setPadding(9, 10, 9, 10)
                 background = rounded(Color.WHITE, 15)
                 addView(label(time.substringAfter('T'), 12, muted, false, Gravity.CENTER))
-                addView(label(icon(codes.getInt(i), true), 24, ink, false, Gravity.CENTER))
+                addView(label(icon(codes.getInt(i), hourly.optJSONArray("is_day")?.optInt(i, 1) == 1), 24, ink, false, Gravity.CENTER))
                 addView(label(temps.getDouble(i).toInt().toString() + "°", 17, ink, true, Gravity.CENTER))
                 addView(label("بارش " + rains.getInt(i) + "٪", 10, muted, false, Gravity.CENTER))
             }
